@@ -1,0 +1,83 @@
+services:
+
+  nginx:
+    image: nginx:alpine
+    restart: always
+    ports:
+      - "80:80"      # Laravel / loja pública
+      - "3001:3001"  # Next.js / painel
+    volumes:
+      - ./backend:/var/www/html
+      - ./docker/nginx/dev.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - laravel
+      - nextjs
+    networks:
+      - app
+
+  laravel:
+    build:
+      context: ./backend
+      dockerfile: ../docker/laravel/Dockerfile.dev
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - APP_KEY=base64:EXXDWjp1cRZwwFtuw1+8mDowOuCzjifBh4r13ihtJWo=
+    env_file:
+      - ./backend/.env
+    command: bash -c "chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && php-fpm"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app
+
+  nextjs:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/nextjs/Dockerfile.dev
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules  # evita sobrescrever node_modules do container
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_API_URL=http://localhost
+    networks:
+      - app
+
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"  # exposto localmente para acesso via TablePlus/DBeaver
+    environment:
+      POSTGRES_DB: saas_bras
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - app
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  app:
+    driver: bridge

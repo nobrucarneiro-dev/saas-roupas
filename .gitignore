@@ -1,0 +1,101 @@
+# ===========================================
+# SaaS Roupas - .gitignore raiz do projeto
+# ===========================================
+
+# -------------------------------------------
+# Arquivos de ambiente e segredos
+# -------------------------------------------
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+*.cer
+
+# -------------------------------------------
+# Backend Laravel
+# -------------------------------------------
+backend/vendor/
+backend/node_modules/
+backend/.env
+backend/.phpunit.cache/
+backend/bootstrap/cache/
+backend/storage/logs/*.log
+backend/storage/framework/views/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/testing/*
+backend/storage/pail/
+
+# Manter estrutura de diretórios do storage
+!backend/storage/app/.gitignore
+!backend/storage/app/private/.gitignore
+!backend/storage/app/public/.gitignore
+!backend/storage/framework/.gitignore
+!backend/storage/framework/cache/.gitignore
+!backend/storage/framework/cache/data/.gitignore
+!backend/storage/framework/sessions/.gitignore
+!backend/storage/framework/testing/.gitignore
+!backend/storage/framework/views/.gitignore
+!backend/storage/logs/.gitignore
+!backend/bootstrap/cache/.gitignore
+!backend/database/.gitignore
+
+# -------------------------------------------
+# Frontend Next.js
+# -------------------------------------------
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/.env*
+frontend/.vercel/
+frontend/.pnp
+frontend/.pnp.*
+frontend/yarn/*
+frontend/.pnpm-debug.log*
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+
+# Typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# Coverage
+frontend/coverage/
+
+# -------------------------------------------
+# Docker - Volumes de persistência
+# -------------------------------------------
+# Volumes nomeados não precisam de entry, mas bind mounts locais:
+postgres_data/
+redis_data/
+
+# -------------------------------------------
+# IDEs e Editores
+# -------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.fleet/
+.zed/
+.nova/
+.phpactor.json
+
+# -------------------------------------------
+# Laravel extras
+# -------------------------------------------
+Homestead.json
+Homestead.yaml
+auth.json
+
+# -------------------------------------------
+# Misc
+# -------------------------------------------
+*.log

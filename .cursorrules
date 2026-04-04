@@ -1,0 +1,237 @@
+# Cursor Rules — SaaS Roupas
+
+## Identidade do projeto
+Plataforma SaaS multi-tenant para lojistas do Brás.
+Stack: Laravel 11 (PHP 8.3) + Next.js 14 + PostgreSQL 16 + Redis + Sanctum.
+Referência completa: @CONTEXT.md
+
+---
+
+## Comportamento obrigatório
+
+Cada conversa (chat) implementa EXATAMENTE UMA tarefa do plano. Siga este protocolo:
+
+1. Leia o @CONTEXT.md completo
+2. Identifique qual tarefa foi solicitada (ex: B01, F03)
+3. Apresente o que será implementado e quais arquivos serão criados/modificados
+4. Aguarde confirmação do usuário
+5. Implemente APENAS aquela tarefa — nada além
+6. Ao concluir, informe o que foi feito e qual é a próxima tarefa sugerida
+7. Encerre o chat — a próxima tarefa começa em uma nova conversa
+
+NUNCA implemente a próxima tarefa no mesmo chat, mesmo que o usuário peça.
+Se o usuário pedir para continuar, responda:
+"Para manter o contexto limpo, abra um novo chat e me peça a [próxima tarefa]."
+
+---
+
+## Regras de código — Laravel (backend)
+
+- Sempre usar UUID como chave primária (nunca auto-increment)
+- Todo model com tenant_id DEVE usar o trait BelongsToTenant
+- Todo controller de painel DEVE verificar role via middleware, nunca inline
+- Nunca fazer query sem filtrar tenant_id (exceto super_admin)
+- Sempre usar Form Requests para validação (nunca validar no controller)
+- Respostas de API sempre em JSON com estrutura:
+  { data: ..., message: ..., status: ... }
+- Erros de validação retornam 422
+- Não autorizado retorna 403
+- Não autenticado retorna 401
+- Usar Resources do Laravel para formatar respostas (nunca retornar model direto)
+- Migrations sempre com rollback (método down completo)
+- Nunca usar $fillable = ['*'] — sempre listar campos explicitamente
+
+## Regras de código — Next.js (frontend)
+
+- Usar App Router (nunca Pages Router)
+- Autenticação via cookie Sanctum — sempre buscar CSRF antes de POST
+- Se retornar 401, redirecionar para /login automaticamente
+- Separar chamadas de API em arquivos de service (nunca fetch direto no componente)
+- Usar TypeScript em todos os arquivos
+- Variáveis de ambiente com prefixo NEXT_PUBLIC_ apenas para dados públicos
+- Nunca expor token no localStorage — usar cookie httpOnly via Sanctum
+
+---
+
+## Estrutura de pastas esperada
+
+### Backend (Laravel)
+```
+app/
+  Http/
+    Controllers/
+      Auth/         → AuthController, InvitationController
+      Admin/        → TenantController, UserController
+      Painel/       → ProdutoController, PedidoController, LojaController
+      Publico/      → LojaPublicaController, PedidoPublicoController
+    Middleware/
+      CheckRole.php
+    Requests/       → um Request por operação
+    Resources/      → um Resource por model
+  Models/
+    User.php
+    Tenant.php
+    Product.php
+    Order.php
+    OrderItem.php
+    Invitation.php
+    Subscription.php
+    ProductEvent.php
+  Traits/
+    BelongsToTenant.php
+  Services/
+    WhatsAppService.php
+    InvitationService.php
+    AnalyticsService.php
+database/
+  migrations/      → uma migration por tabela
+  seeders/
+    SuperAdminSeeder.php
+    TenantPilotoSeeder.php
+```
+
+### Frontend (Next.js)
+```
+app/
+  (auth)/
+    login/
+    esqueci-senha/
+    resetar-senha/
+    convite/
+  (painel)/
+    layout.tsx       → verifica auth, redireciona se 401
+    page.tsx         → dashboard
+    produtos/
+    pedidos/
+    equipe/
+    loja/
+  (admin)/
+    layout.tsx       → verifica role super_admin
+    tenants/
+    metricas/
+services/
+  api.ts             → instância base com CSRF e interceptor 401
+  auth.ts
+  produtos.ts
+  pedidos.ts
+  tenants.ts
+types/
+  index.ts           → todos os tipos TypeScript
+```
+
+---
+
+## Plano de implementação (roadmap de tarefas)
+
+Quando o usuário pedir para iniciar o desenvolvimento, apresente este plano e execute uma tarefa por vez:
+
+### BACKEND
+
+#### Fase 1 — Fundação
+- [ ] B01 — Trait BelongsToTenant + configurar Sanctum + session driver database
+- [ ] B02 — Migration: tenants
+- [ ] B03 — Migration: users (com role e email_verified_at)
+- [ ] B04 — Migration: invitations
+- [ ] B05 — Migration: subscriptions
+- [ ] B06 — Migration: products
+- [ ] B07 — Migration: orders + order_items
+- [ ] B08 — Migration: product_events
+- [ ] B09 — Models: Tenant, User, Invitation, Subscription
+- [ ] B10 — Models: Product, Order, OrderItem, ProductEvent
+- [ ] B11 — Middleware CheckRole
+- [ ] B12 — Seeders: SuperAdminSeeder + TenantPilotoSeeder
+- [ ] B13 — Resources: UserResource, TenantResource, ProductResource, OrderResource
+
+#### Fase 2 — Autenticação
+- [ ] B14 — AuthController: login, logout, me
+- [ ] B15 — AuthController: esqueci-senha, resetar-senha
+- [ ] B16 — AuthController: trocar-senha, verificar-email
+- [ ] B17 — InvitationController: convidar, aceitar-convite
+- [ ] B18 — Rotas de auth + testes via Postman/Insomnia
+
+#### Fase 3 — Admin (super_admin)
+- [ ] B19 — TenantController: listar, criar, editar, ativar/suspender
+- [ ] B20 — UserController: listar por tenant, revogar sessões
+- [ ] B21 — Rotas admin protegidas por role:super_admin
+
+#### Fase 4 — Painel do lojista
+- [ ] B22 — LojaController: ver e editar dados da loja
+- [ ] B23 — ProdutoController: CRUD completo + validação de limite plano basic
+- [ ] B24 — PedidoController: listar + atualizar status
+- [ ] B25 — EquipeController: listar membros + convidar + remover
+- [ ] B26 — AnalyticsController: métricas resumidas
+
+#### Fase 5 — Loja pública
+- [ ] B27 — LojaPublicaController: info da loja por slug
+- [ ] B28 — CatalogoController: listar produtos + produto individual
+- [ ] B29 — PedidoPublicoController: registrar pedido + gerar link WhatsApp
+- [ ] B30 — EventoController: registrar eventos de analytics (via queue)
+
+---
+
+### FRONTEND
+
+#### Fase 1 — Fundação
+- [ ] F01 — Configurar api.ts com CSRF interceptor e redirect 401
+- [ ] F02 — Tipos TypeScript globais (types/index.ts)
+- [ ] F03 — Layout (auth) — páginas sem sidebar
+- [ ] F04 — Layout (painel) — sidebar + verificação de auth
+- [ ] F05 — Layout (admin) — verificação de role super_admin
+
+#### Fase 2 — Autenticação
+- [ ] F06 — Página /login
+- [ ] F07 — Página /esqueci-senha
+- [ ] F08 — Página /resetar-senha?token=
+- [ ] F09 — Página /convite?token= (aceitar convite + definir senha)
+
+#### Fase 3 — Painel do lojista
+- [ ] F10 — Dashboard /painel (métricas resumidas)
+- [ ] F11 — /painel/produtos — listagem com paginação
+- [ ] F12 — /painel/produtos/novo — formulário de criação
+- [ ] F13 — /painel/produtos/[id] — edição + upload de imagens pro R2
+- [ ] F14 — /painel/pedidos — listagem com filtro por status
+- [ ] F15 — /painel/pedidos/[id] — detalhe + atualizar status
+- [ ] F16 — /painel/loja — editar dados da loja
+- [ ] F17 — /painel/equipe — listar + convidar + remover membros
+
+#### Fase 4 — Admin
+- [ ] F18 — /admin/tenants — listagem de todos os tenants
+- [ ] F19 — /admin/tenants/[id] — detalhe + ativar/suspender
+- [ ] F20 — /admin/metricas — visão geral da plataforma
+
+#### Fase 5 — Loja pública
+- [ ] F21 — /[slug] — página da loja
+- [ ] F22 — /[slug]/produtos — catálogo
+- [ ] F23 — /[slug]/produtos/[slug] — página do produto + botão WhatsApp
+
+---
+
+## Como responder ao usuário
+
+Formato obrigatório ao iniciar uma tarefa:
+
+```
+## Tarefa atual: [código] — [nome]
+
+**O que vou implementar:**
+- item 1
+- item 2
+
+**Arquivos que serão criados/modificados:**
+- caminho/do/arquivo.php
+
+Posso começar?
+```
+
+Formato obrigatório ao concluir uma tarefa:
+
+```
+## Concluído: [código] — [nome]
+
+**O que foi implementado:**
+- item 1
+- item 2
+
+**Próxima tarefa:** [código] — [nome]
+Posso avançar?
+```
