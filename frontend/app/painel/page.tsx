@@ -1,0 +1,353 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import type { MetricasPainel, User } from '@/types';
+import { getMe } from '@/services/auth';
+import { getMetricasPainel } from '@/services/analytics';
+
+// ─── Formatadores ─────────────────────────────────────────────────────────────
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value);
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('pt-BR').format(value);
+}
+
+// ─── Icons ────────────────────────────────────────────────────────────────────
+
+function IconCube({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+    </svg>
+  );
+}
+
+function IconCheckCircle({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  );
+}
+
+function IconShoppingBag({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+    </svg>
+  );
+}
+
+function IconBell({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+    </svg>
+  );
+}
+
+function IconCurrencyDollar({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  );
+}
+
+function IconEye({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  );
+}
+
+function IconChatBubble({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 01-.825-.242m9.345-8.334a2.126 2.126 0 00-.476-.095 48.64 48.64 0 00-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0011.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155" />
+    </svg>
+  );
+}
+
+function IconLockClosed({ className }: { className?: string }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+    </svg>
+  );
+}
+
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+function SkeletonCard() {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-6 animate-pulse">
+      <div className="flex items-center justify-between mb-4">
+        <div className="h-4 w-24 bg-gray-200 rounded" />
+        <div className="w-10 h-10 bg-gray-200 rounded-lg" />
+      </div>
+      <div className="h-8 w-32 bg-gray-200 rounded mb-1" />
+      <div className="h-3 w-20 bg-gray-100 rounded" />
+    </div>
+  );
+}
+
+// ─── Card de métrica ──────────────────────────────────────────────────────────
+
+interface MetricCardProps {
+  label: string;
+  value: string;
+  sub?: string;
+  icon: React.ReactNode;
+  iconBg: string;
+  iconColor: string;
+  highlight?: boolean;
+}
+
+function MetricCard({ label, value, sub, icon, iconBg, iconColor, highlight }: MetricCardProps) {
+  return (
+    <div className={`bg-white rounded-xl border p-6 transition-shadow hover:shadow-md ${highlight ? 'border-indigo-200 ring-1 ring-indigo-100' : 'border-gray-200'}`}>
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-sm font-medium text-gray-500">{label}</p>
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}>
+          <span className={iconColor}>{icon}</span>
+        </div>
+      </div>
+      <p className="text-2xl font-bold text-gray-900 leading-none">{value}</p>
+      {sub && <p className="mt-1.5 text-xs text-gray-400">{sub}</p>}
+    </div>
+  );
+}
+
+// ─── Acesso restrito ─────────────────────────────────────────────────────────
+
+function AcessoRestrito() {
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 flex items-start gap-4">
+      <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
+        <IconLockClosed className="size-5 text-amber-600" />
+      </div>
+      <div>
+        <p className="font-semibold text-amber-900">Métricas disponíveis para proprietários</p>
+        <p className="mt-1 text-sm text-amber-700">
+          O dashboard de analytics está disponível apenas para o proprietário da loja. Entre em contato com o responsável para obter acesso.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Seção de atalhos rápidos ─────────────────────────────────────────────────
+
+function QuickActions() {
+  const actions = [
+    { href: '/painel/produtos/novo', label: 'Adicionar produto', description: 'Cadastre um novo item no catálogo', color: 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100' },
+    { href: '/painel/pedidos', label: 'Ver pedidos', description: 'Acompanhe os pedidos recentes', color: 'text-emerald-600 bg-emerald-50 hover:bg-emerald-100' },
+    { href: '/painel/loja', label: 'Editar loja', description: 'Atualize os dados da sua loja', color: 'text-violet-600 bg-violet-50 hover:bg-violet-100' },
+  ];
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <h2 className="text-sm font-semibold text-gray-700 mb-4">Ações rápidas</h2>
+      <div className="space-y-2">
+        {actions.map((action) => (
+          <a
+            key={action.href}
+            href={action.href}
+            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${action.color}`}
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{action.label}</p>
+              <p className="text-xs opacity-75 truncate">{action.description}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Página ───────────────────────────────────────────────────────────────────
+
+export default function DashboardPage() {
+  const [user, setUser] = useState<User | null>(null);
+  const [metricas, setMetricas] = useState<MetricasPainel | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const userData = await getMe();
+        setUser(userData);
+
+        if (userData.role !== 'tenant_member') {
+          const data = await getMetricasPainel();
+          setMetricas(data);
+        }
+      } catch {
+        setError('Não foi possível carregar as métricas. Tente novamente.');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    load();
+  }, []);
+
+  const isMember = user?.role === 'tenant_member';
+
+  return (
+    <div className="space-y-8">
+      {/* Cabeçalho */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900">
+          {loading ? 'Dashboard' : `Olá, ${user?.name.split(' ')[0]} 👋`}
+        </h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Aqui está um resumo do desempenho da sua loja.
+        </p>
+      </div>
+
+      {/* Erro global */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
+          {error}
+        </div>
+      )}
+
+      {/* Métricas — skeleton ou cards */}
+      {!isMember && (
+        <>
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              {Array.from({ length: 7 }).map((_, i) => <SkeletonCard key={i} />)}
+            </div>
+          ) : metricas ? (
+            <div className="space-y-4">
+              {/* Linha 1 — Produtos */}
+              <div>
+                <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Produtos</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <MetricCard
+                    label="Total de produtos"
+                    value={formatNumber(metricas.total_produtos)}
+                    sub="no catálogo"
+                    icon={<IconCube className="size-5" />}
+                    iconBg="bg-indigo-50"
+                    iconColor="text-indigo-600"
+                  />
+                  <MetricCard
+                    label="Produtos ativos"
+                    value={formatNumber(metricas.produtos_ativos)}
+                    sub={`${metricas.total_produtos > 0 ? Math.round((metricas.produtos_ativos / metricas.total_produtos) * 100) : 0}% do total`}
+                    icon={<IconCheckCircle className="size-5" />}
+                    iconBg="bg-emerald-50"
+                    iconColor="text-emerald-600"
+                  />
+                </div>
+              </div>
+
+              {/* Linha 2 — Pedidos */}
+              <div>
+                <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Pedidos</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <MetricCard
+                    label="Total de pedidos"
+                    value={formatNumber(metricas.total_pedidos)}
+                    sub="todos os tempos"
+                    icon={<IconShoppingBag className="size-5" />}
+                    iconBg="bg-violet-50"
+                    iconColor="text-violet-600"
+                  />
+                  <MetricCard
+                    label="Pedidos novos"
+                    value={formatNumber(metricas.pedidos_novos)}
+                    sub="aguardando atenção"
+                    icon={<IconBell className="size-5" />}
+                    iconBg="bg-amber-50"
+                    iconColor="text-amber-600"
+                    highlight={metricas.pedidos_novos > 0}
+                  />
+                  <MetricCard
+                    label="Receita total"
+                    value={formatCurrency(metricas.receita_total)}
+                    sub="todos os pedidos"
+                    icon={<IconCurrencyDollar className="size-5" />}
+                    iconBg="bg-green-50"
+                    iconColor="text-green-600"
+                  />
+                </div>
+              </div>
+
+              {/* Linha 3 — Analytics do mês */}
+              <div>
+                <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Este mês</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <MetricCard
+                    label="Visualizações"
+                    value={formatNumber(metricas.visualizacoes_mes)}
+                    sub="visitas ao catálogo"
+                    icon={<IconEye className="size-5" />}
+                    iconBg="bg-sky-50"
+                    iconColor="text-sky-600"
+                  />
+                  <MetricCard
+                    label="Cliques no WhatsApp"
+                    value={formatNumber(metricas.cliques_whatsapp_mes)}
+                    sub="intenções de compra"
+                    icon={<IconChatBubble className="size-5" />}
+                    iconBg="bg-teal-50"
+                    iconColor="text-teal-600"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
+
+      {/* Acesso restrito para tenant_member */}
+      {!loading && isMember && <AcessoRestrito />}
+
+      {/* Ações rápidas — todos os roles */}
+      {!loading && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-1">
+            <QuickActions />
+          </div>
+
+          {/* Dica do dia */}
+          <div className="lg:col-span-2 bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-xl p-6 text-white flex flex-col justify-between">
+            <div>
+              <p className="text-xs font-semibold text-indigo-200 uppercase tracking-wider mb-2">Dica da plataforma</p>
+              <h3 className="text-lg font-bold leading-snug">
+                Compartilhe o link da sua loja no Instagram
+              </h3>
+              <p className="mt-2 text-sm text-indigo-100 leading-relaxed">
+                Coloque o link da loja na bio do seu perfil e nas stories para converter seguidores em clientes.
+              </p>
+            </div>
+            <a
+              href="/painel/loja"
+              className="mt-6 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 transition-colors text-sm font-medium text-white px-4 py-2 rounded-lg w-fit"
+            >
+              Ver dados da loja
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

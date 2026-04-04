@@ -1,0 +1,265 @@
+// ─── Enums e literais ────────────────────────────────────────────────────────
+
+export type Role = 'super_admin' | 'tenant_owner' | 'tenant_member';
+
+export type InvitationRole = 'tenant_owner' | 'tenant_member';
+
+export type SubscriptionPlan = 'basic' | 'plus';
+
+export type SubscriptionStatus = 'active' | 'inactive' | 'trial';
+
+export type OrderStatus = 'new' | 'paid' | 'shipped' | 'delivered';
+
+export type ProductEventAction =
+  | 'view'
+  | 'whatsapp_click'
+  | 'checkout_start'
+  | 'purchase';
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+export interface User {
+  id: string;
+  tenant_id: string | null;
+  name: string;
+  email: string;
+  role: Role;
+  email_verified_at: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+  tenant?: Tenant;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+  whatsapp: string;
+  instagram: string;
+  active: boolean;
+  created_at: string;
+}
+
+export interface Subscription {
+  id: string;
+  tenant_id: string;
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface Product {
+  id: string;
+  tenant_id: string;
+  name: string;
+  slug: string;
+  price: number;
+  description: string;
+  images: string[];
+  sizes: string[];
+  stock: number;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Order {
+  id: string;
+  tenant_id: string;
+  customer_name: string;
+  customer_phone: string;
+  status: OrderStatus;
+  total: number;
+  items?: OrderItem[];
+  created_at: string;
+}
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  product_id: string;
+  product?: Pick<Product, 'id' | 'name' | 'slug' | 'images'>;
+  price: number;
+  quantity: number;
+}
+
+export interface Invitation {
+  id: string;
+  tenant_id: string;
+  email: string;
+  role: InvitationRole;
+  token: string;
+  accepted_at: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface ProductEvent {
+  id: string;
+  tenant_id: string;
+  product_id: string;
+  action: ProductEventAction;
+  created_at: string;
+}
+
+// ─── Respostas da API ─────────────────────────────────────────────────────────
+
+export interface ApiResponse<T> {
+  data: T;
+  message: string;
+  status: string;
+}
+
+export interface PaginationLinks {
+  first: string | null;
+  last: string | null;
+  prev: string | null;
+  next: string | null;
+}
+
+export interface PaginationMeta {
+  current_page: number;
+  from?: number | null;
+  last_page: number;
+  per_page: number;
+  to?: number | null;
+  total: number;
+  path?: string;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  links?: PaginationLinks;
+  meta: PaginationMeta;
+  message: string;
+  status: string;
+}
+
+// ─── Formulários de auth ──────────────────────────────────────────────────────
+
+export interface LoginForm {
+  email: string;
+  password: string;
+}
+
+export interface EsqueciSenhaForm {
+  email: string;
+}
+
+export interface ResetarSenhaForm {
+  token: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+}
+
+export interface TrocarSenhaForm {
+  senha_atual: string;
+  nova_senha: string;
+  nova_senha_confirmation: string;
+}
+
+export interface AceitarConviteForm {
+  token: string;
+  name: string;
+  password: string;
+  password_confirmation: string;
+}
+
+export interface CadastroForm {
+  name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+  loja_nome: string;
+  loja_slug: string;
+  whatsapp: string;
+  instagram: string;
+  plan: 'basic';
+}
+
+// ─── Formulários do painel ────────────────────────────────────────────────────
+
+export interface ProdutoForm {
+  name: string;
+  price: number;
+  description: string;
+  images: string[];
+  sizes: string[];
+  stock: number;
+  active: boolean;
+}
+
+export interface LojaForm {
+  name: string;
+  whatsapp: string;
+  instagram: string;
+}
+
+export interface ConvidarMembroForm {
+  email: string;
+  role: InvitationRole;
+}
+
+// ─── Formulário público (pedido via WhatsApp) ─────────────────────────────────
+
+export interface PedidoPublicoForm {
+  customer_name: string;
+  customer_phone: string;
+  items: Array<{
+    product_id: string;
+    quantity: number;
+  }>;
+}
+
+export interface EventoPublicoForm {
+  product_id: string;
+  action: ProductEventAction;
+}
+
+// ─── Analytics e métricas ─────────────────────────────────────────────────────
+
+export interface MetricasPainel {
+  total_produtos: number;
+  produtos_ativos: number;
+  total_pedidos: number;
+  pedidos_novos: number;
+  receita_total: number;
+  visualizacoes_mes: number;
+  cliques_whatsapp_mes: number;
+}
+
+export interface MetricasAdmin {
+  total_tenants: number;
+  tenants_ativos: number;
+  total_usuarios: number;
+  total_pedidos: number;
+  receita_plataforma: number;
+}
+
+export interface TenantComUsuarios extends Tenant {
+  subscription?: Subscription;
+  usuarios_count: number;
+}
+
+export interface TenantAdmin extends Tenant {
+  active_subscription: Subscription | null;
+  owner: Pick<User, 'id' | 'name' | 'email'> | null;
+}
+
+export interface AdminTenantMeta {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface TenantForm {
+  name: string;
+  slug: string;
+  whatsapp: string;
+  instagram: string;
+  owner_email: string;
+}
