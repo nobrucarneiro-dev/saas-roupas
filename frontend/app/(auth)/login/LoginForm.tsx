@@ -30,6 +30,11 @@ export default function LoginForm() {
       router.push(user.role === 'super_admin' ? '/admin' : '/painel');
     } catch (err) {
       if (isAxiosError(err)) {
+        if (!err.response) {
+          setGlobalError('Não foi possível conectar ao servidor. Verifique sua conexão.');
+          return;
+        }
+
         const status = err.response?.status;
 
         if (status === 422) {
@@ -45,7 +50,7 @@ export default function LoginForm() {
           setGlobalError('Ocorreu um erro inesperado. Tente novamente em instantes.');
         }
       } else {
-        setGlobalError('Não foi possível conectar ao servidor. Verifique sua conexão.');
+        setGlobalError('Não foi possível concluir o login. Tente novamente em instantes.');
       }
     } finally {
       setLoading(false);
