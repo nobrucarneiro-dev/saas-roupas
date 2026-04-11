@@ -11,6 +11,8 @@ class AIContentGeneration extends Model
 {
     use HasUuids, BelongsToTenant;
 
+    protected $table = 'ai_content_generations';
+
     public $timestamps = false;
 
     protected $fillable = [

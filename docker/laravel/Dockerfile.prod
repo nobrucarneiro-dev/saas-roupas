@@ -1,43 +1,89 @@
-FROM php:8.3-fpm AS builder
+# Multi-stage build para Laravel Production
+FROM php:8.3-fpm-alpine AS base
 
-WORKDIR /var/www/html
+# Instalar dependências do sistema
+RUN apk add --no-cache \
+    postgresql-dev \
+    libpng-dev \
+    libjpeg-turbo-dev \
+    libwebp-dev \
+    freetype-dev \
+    libzip-dev \
+    oniguruma-dev \
+    icu-dev \
+    curl \
+    git \
+    bash \
+    supervisor
 
-RUN apt-get update && apt-get install -y \
-    git curl zip unzip libpng-dev libonig-dev \
-    libxml2-dev libpq-dev libzip-dev \
-    libjpeg62-turbo-dev libwebp-dev libfreetype6-dev \
-    && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
-    && docker-php-ext-install pdo pdo_pgsql mbstring zip exif pcntl bcmath gd \
+# Instalar extensões PHP
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j$(nproc) \
+        pdo \
+        pdo_pgsql \
+        pgsql \
+        gd \
+        zip \
+        intl \
+        opcache \
+        bcmath \
+        pcntl
+
+# Instalar Redis
+RUN apk add --no-cache pcre-dev $PHPIZE_DEPS \
     && pecl install redis \
     && docker-php-ext-enable redis \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+    && apk del pcre-dev $PHPIZE_DEPS
 
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+# Configurar PHP para produção
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
-COPY . .
+# Otimizações PHP
+COPY docker/laravel/php.prod.ini $PHP_INI_DIR/conf.d/custom.ini
 
-RUN composer install --no-dev --no-interaction --optimize-autoloader
+# Instalar Composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# -----------------------------------------------
-FROM php:8.3-fpm
+WORKDIR /var/www
 
-WORKDIR /var/www/html
+# Stage de build
+FROM base AS build
 
-RUN apt-get update && apt-get install -y \
-    libpng-dev libonig-dev libxml2-dev libpq-dev libzip-dev \
-    libjpeg62-turbo-dev libwebp-dev libfreetype6-dev \
-    && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
-    && docker-php-ext-install pdo pdo_pgsql mbstring zip exif pcntl bcmath gd \
-    && pecl install redis \
-    && docker-php-ext-enable redis \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY backend/composer.json backend/composer.lock ./
 
-RUN cp /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini
+# Instalar dependências (apenas produção)
+RUN composer install \
+    --no-dev \
+    --no-interaction \
+    --no-progress \
+    --no-scripts \
+    --prefer-dist \
+    --optimize-autoloader
 
-COPY --from=builder /var/www/html .
+COPY backend .
 
-RUN chown -R www-data:www-data storage bootstrap/cache \
-    && chmod -R 775 storage bootstrap/cache
+# Otimizar autoloader e cache
+RUN composer dump-autoload --optimize --classmap-authoritative \
+    && php artisan config:cache \
+    && php artisan route:cache \
+    && php artisan view:cache
+
+# Stage final
+FROM base AS final
+
+# Copiar código otimizado
+COPY --from=build --chown=www-data:www-data /var/www /var/www
+
+# Configurar permissões
+RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache \
+    && chmod -R 775 /var/www/storage /var/www/bootstrap/cache
+
+# Health check
+COPY docker/laravel/php-fpm-healthcheck /usr/local/bin/php-fpm-healthcheck
+RUN chmod +x /usr/local/bin/php-fpm-healthcheck
+
+USER www-data
 
 EXPOSE 9000
+
 CMD ["php-fpm"]

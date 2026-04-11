@@ -32,5 +32,11 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="MERCADOPAGO_ACCESS_TOKEN" value="TEST-token-123"/>
+        <env name="MERCADOPAGO_PUBLIC_KEY" value="TEST-public-key-123"/>
+        <env name="MERCADOPAGO_WEBHOOK_SECRET" value="webhook_secret_test"/>
+        <env name="OPENAI_API_KEY" value="sk-test-openai-key-123"/>
+        <env name="APP_URL" value="http://localhost:8000"/>
+        <env name="FRONTEND_URL" value="http://localhost:3000"/>
     </php>
 </phpunit>
