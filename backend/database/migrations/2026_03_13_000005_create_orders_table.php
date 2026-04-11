@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('customer_phone');
             $table->enum('status', ['new', 'paid', 'shipped', 'delivered'])->default('new');
             $table->decimal('total', 10, 2);
-            $table->timestamp('created_at')->useCurrent();
+            $table->timestamps();
         });
     }
 

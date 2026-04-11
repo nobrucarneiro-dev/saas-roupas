@@ -7,20 +7,26 @@ use App\Http\Requests\Painel\StoreProdutoRequest;
 use App\Http\Requests\Painel\UpdateProdutoRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ProdutoController extends Controller
 {
     private const LIMITE_BASIC = 50;
+    private const QUALITY_WEBP = 85;
 
     public function index(Request $request): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
 
-        $produtos = Product::where('tenant_id', $tenantId)
+        $produtos = Product::active()
+            ->where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
             ->paginate(20);
 
@@ -37,10 +43,9 @@ class ProdutoController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $id): JsonResponse
+    public function show(string $id): JsonResponse
     {
-        $tenantId = $request->user()->tenant_id;
-        $produto  = Product::where('tenant_id', $tenantId)->findOrFail($id);
+        $produto = Product::findOrFail($id);
 
         return response()->json([
             'data'    => ProductResource::make($produto),
@@ -52,10 +57,10 @@ class ProdutoController extends Controller
     public function store(StoreProdutoRequest $request): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        $active   = $request->boolean('active', true);
+        $active = $request->boolean('active', true);
 
         if ($active) {
-            $this->verificarLimitePlano($tenantId, $request->user());
+            $this->verificarLimitePlano($request->user());
         }
 
         $slug = $this->gerarSlugUnico($request->input('name'), $tenantId);
@@ -66,7 +71,7 @@ class ProdutoController extends Controller
             'slug'        => $slug,
             'price'       => $request->input('price'),
             'description' => $request->input('description'),
-            'images'      => $request->input('images', []),
+            'images'      => $this->uploadImages($request, $request->user()->tenant->slug),
             'sizes'       => $request->input('sizes', []),
             'stock'       => $request->input('stock', 0),
             'active'      => $active,
@@ -90,25 +95,21 @@ class ProdutoController extends Controller
             && $produto->active === false;
 
         if ($estaAtivando) {
-            $this->verificarLimitePlano($tenantId, $request->user());
+            $this->verificarLimitePlano($request->user());
         }
 
-        $dados = $request->only(['name', 'price', 'description', 'images', 'sizes', 'stock', 'active']);
+        $dados = $request->only(['name', 'price', 'description', 'sizes', 'stock', 'active']);
 
         if (isset($dados['name']) && $dados['name'] !== $produto->name) {
             $dados['slug'] = $this->gerarSlugUnico($dados['name'], $tenantId, $produto->id);
         }
 
-        // Deletar do R2 as imagens que foram removidas
-        if (array_key_exists('images', $dados)) {
-            $novasUrls    = collect($dados['images'] ?? []);
-            $imagensRemovidas = collect($produto->images ?? [])->filter(
-                fn ($url) => ! $novasUrls->contains($url),
-            );
-
-            foreach ($imagensRemovidas as $url) {
+        if ($request->hasFile('images')) {
+            foreach ($produto->images ?? [] as $url) {
                 $this->deletarImagemR2($url);
             }
+
+            $dados['images'] = $this->uploadImages($request, $request->user()->tenant->slug);
         }
 
         $produto->update($dados);
@@ -139,13 +140,30 @@ class ProdutoController extends Controller
         ]);
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+    private function uploadImages(Request $request, string $tenantSlug): array
+    {
+        $arquivos = $request->file('images', []);
 
-    /**
-     * Deleta uma imagem do R2 a partir de sua URL pública.
-     * Extrai o path relativo removendo a base URL do bucket.
-     * Falha silenciosa: não interrompe o fluxo se a imagem não existir.
-     */
+        if (! is_array($arquivos) || count($arquivos) === 0) {
+            return [];
+        }
+
+        $manager = new ImageManager(new Driver());
+        $urls = [];
+
+        foreach ($arquivos as $arquivo) {
+            $uuid = Str::uuid()->toString();
+            $path = "tenants/{$tenantSlug}/produtos/{$uuid}.webp";
+            $imagem = $manager->read($arquivo->getRealPath());
+            $webpData = $imagem->toWebp(self::QUALITY_WEBP);
+
+            Storage::disk('r2')->put($path, $webpData->toString(), 'public');
+            $urls[] = Storage::disk('r2')->url($path);
+        }
+
+        return $urls;
+    }
+
     private function deletarImagemR2(string $url): void
     {
         try {
@@ -153,14 +171,17 @@ class ProdutoController extends Controller
 
             if ($baseUrl && str_starts_with($url, $baseUrl)) {
                 $path = ltrim(substr($url, strlen($baseUrl)), '/');
-                Storage::disk('r2')->delete($path);
+
+                if ($path !== '') {
+                    Storage::disk('r2')->delete($path);
+                }
             }
         } catch (\Throwable) {
-            // Ignora erros de deleção para não bloquear a operação principal
+            // Ignora erros de deleção para não bloquear a operação principal.
         }
     }
 
-    private function verificarLimitePlano(string $tenantId, $user): void
+    private function verificarLimitePlano(User $user): void
     {
         $user->loadMissing('tenant.activeSubscription');
         $subscription = $user->tenant?->activeSubscription;
@@ -169,19 +190,19 @@ class ProdutoController extends Controller
             return;
         }
 
-        $totalAtivos = Product::where('tenant_id', $tenantId)
+        $totalAtivos = Product::where('tenant_id', $user->tenant_id)
             ->where('active', true)
             ->count();
 
-        if ($totalAtivos >= self::LIMITE_BASIC) {
-            abort(403, 'Limite de ' . self::LIMITE_BASIC . ' produtos ativos atingido no plano basic. Faça upgrade para o plano plus para produtos ilimitados.');
+        if ($subscription->isBasic() && $totalAtivos >= self::LIMITE_BASIC) {
+            throw new HttpException(422, 'Limite do plano atingido');
         }
     }
 
     private function gerarSlugUnico(string $nome, string $tenantId, ?string $ignorarId = null): string
     {
-        $base  = Str::slug($nome);
-        $slug  = $base;
+        $base = Str::slug($nome);
+        $slug = $base;
         $count = 2;
 
         while (true) {

@@ -10,11 +10,11 @@ class SuperAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        User::firstOrCreate(
-            ['email' => 'admin@saas-bras.com'],
+        User::updateOrCreate(
+            ['email' => 'admin@plataforma.com'],
             [
                 'name'              => 'Super Admin',
-                'password'          => Hash::make('Admin@12345'),
+                'password'          => Hash::make('password'),
                 'role'              => 'super_admin',
                 'tenant_id'         => null,
                 'active'            => true,

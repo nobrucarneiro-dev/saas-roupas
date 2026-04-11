@@ -15,12 +15,20 @@ return new class extends Migration
             $table->string('whatsapp');
             $table->string('instagram')->nullable();
             $table->boolean('active')->default(true);
-            $table->timestamp('created_at')->useCurrent();
+            $table->timestamps();
+        });
+
+        Schema::table('users', function (Blueprint $table) {
+            $table->foreign('tenant_id')->references('id')->on('tenants')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropForeign(['tenant_id']);
+        });
+
         Schema::dropIfExists('tenants');
     }
 };

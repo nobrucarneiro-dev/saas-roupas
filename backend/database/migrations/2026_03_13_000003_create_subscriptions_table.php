@@ -15,7 +15,7 @@ return new class extends Migration
             $table->enum('plan', ['basic', 'plus']);
             $table->enum('status', ['active', 'inactive', 'trial']);
             $table->timestamp('expires_at');
-            $table->timestamp('created_at')->useCurrent();
+            $table->timestamps();
         });
     }
 

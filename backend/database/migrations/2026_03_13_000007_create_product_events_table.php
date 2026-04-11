@@ -15,7 +15,7 @@ return new class extends Migration
             $table->uuid('product_id');
             $table->foreign('product_id')->references('id')->on('products')->onDelete('cascade');
             $table->enum('action', ['view', 'whatsapp_click', 'checkout_start', 'purchase']);
-            $table->timestamp('created_at')->useCurrent();
+            $table->timestamps();
 
             $table->index('tenant_id');
             $table->index('product_id');

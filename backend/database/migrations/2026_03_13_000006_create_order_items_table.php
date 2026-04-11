@@ -14,6 +14,7 @@ return new class extends Migration
             $table->foreign('order_id')->references('id')->on('orders')->onDelete('cascade');
             $table->uuid('product_id');
             $table->foreign('product_id')->references('id')->on('products')->onDelete('restrict');
+            $table->string('product_name');
             $table->decimal('price', 10, 2);
             $table->integer('quantity');
         });

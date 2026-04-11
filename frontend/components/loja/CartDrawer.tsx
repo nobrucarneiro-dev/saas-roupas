@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCarrinho, CarrinhoItem } from '@/hooks/useCarrinho';
+import { registrarPedidoPublico } from '@/services/lojaPublica';
 
 // ─── Formatadores ─────────────────────────────────────────────────────────────
 
@@ -174,6 +175,7 @@ interface CartDrawerProps {
 export default function CartDrawer({ lojaSlug, whatsapp, isOpen, onClose }: CartDrawerProps) {
   const { items, totalItens, totalValor, removerItem, limparCarrinho } = useCarrinho(lojaSlug);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const [isRegistrandoPedido, setIsRegistrandoPedido] = useState(false);
 
   // Fecha ao pressionar Escape
   useEffect(() => {
@@ -196,10 +198,27 @@ export default function CartDrawer({ lojaSlug, whatsapp, isOpen, onClose }: Cart
     };
   }, [isOpen]);
 
-  function handleEnviarWhatsApp() {
-    if (!whatsapp || items.length === 0) return;
-    const mensagem = gerarMensagemCarrinho(items, lojaSlug);
-    window.open(`https://wa.me/${whatsapp}?text=${mensagem}`, '_blank', 'noopener,noreferrer');
+  async function handleEnviarWhatsApp() {
+    if (!whatsapp || items.length === 0 || isRegistrandoPedido) return;
+
+    setIsRegistrandoPedido(true);
+
+    try {
+      await registrarPedidoPublico(lojaSlug, {
+        customer_name: 'Cliente WhatsApp',
+        customer_phone: 'nao_informado',
+        items: items.map((item) => ({
+          product_id: item.product_id,
+          quantity: item.quantity,
+        })),
+      });
+    } catch {
+      // Não bloqueia o fluxo de compra por erro ao registrar no backend.
+    } finally {
+      const mensagem = gerarMensagemCarrinho(items, lojaSlug);
+      window.open(`https://wa.me/${whatsapp}?text=${mensagem}`, '_blank', 'noopener,noreferrer');
+      setIsRegistrandoPedido(false);
+    }
   }
 
   return (
@@ -290,10 +309,11 @@ export default function CartDrawer({ lojaSlug, whatsapp, isOpen, onClose }: Cart
             {whatsapp ? (
               <button
                 onClick={handleEnviarWhatsApp}
-                className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-[#25D366] hover:bg-[#1ebe5d] active:scale-[0.98] text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
+                disabled={isRegistrandoPedido}
+                className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-[#25D366] hover:bg-[#1ebe5d] active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
               >
                 <IconWhatsApp className="size-6 flex-shrink-0" />
-                Enviar pedido via WhatsApp
+                {isRegistrandoPedido ? 'Registrando pedido...' : 'Enviar pedido via WhatsApp'}
               </button>
             ) : (
               <div className="text-center text-xs text-gray-400 py-2">

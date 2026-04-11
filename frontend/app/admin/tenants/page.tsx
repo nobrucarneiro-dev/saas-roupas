@@ -8,6 +8,7 @@ import {
   listarTenants,
   criarTenant,
   alternarStatusTenant,
+  convidarTenant,
 } from '@/services/tenants';
 
 // ─── Formatadores ─────────────────────────────────────────────────────────────
@@ -104,6 +105,14 @@ function IconExclamationTriangle() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-4">
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+    </svg>
+  );
+}
+
+function IconCheck() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-4">
+      <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
     </svg>
   );
 }
@@ -584,6 +593,123 @@ function ModalNovoTenant({ onClose, onSaved }: ModalNovoTenantProps) {
   );
 }
 
+// ─── Modal Convite Tenant ─────────────────────────────────────────────────────
+
+interface ModalConviteTenantProps {
+  onClose: () => void;
+  onSent: (email: string) => void;
+}
+
+function ModalConviteTenant({ onClose, onSent }: ModalConviteTenantProps) {
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const emailTrim = email.trim();
+    if (!emailTrim) {
+      setError('E-mail é obrigatório.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      setError('Informe um e-mail válido.');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      await convidarTenant(emailTrim);
+      onSent(emailTrim);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { message?: string } } };
+      setError(axiosErr.response?.data?.message ?? 'Erro ao enviar convite. Tente novamente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div className="relative bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
+          <h2 className="text-base font-semibold text-white">Convidar Tenant</h2>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+            aria-label="Fechar"
+          >
+            <IconXMark />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate>
+          <div className="px-6 py-5 space-y-4">
+            {error && (
+              <div className="flex items-start gap-2.5 bg-red-900/30 border border-red-800 text-red-400 rounded-xl px-4 py-3 text-sm">
+                <IconExclamationTriangle />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-1.5">
+                E-mail <span className="text-red-500">*</span>
+              </label>
+              <input
+                ref={inputRef}
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="admin@novaloja.com"
+                className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-violet-500 transition-colors"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 text-sm font-medium text-gray-400 hover:text-white rounded-xl hover:bg-gray-800 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2.5 text-sm font-semibold bg-violet-600 hover:bg-violet-500 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl transition-colors flex items-center gap-2"
+            >
+              {loading && (
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              )}
+              {loading ? 'Enviando...' : 'Enviar convite'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 export default function TenantsPage() {
@@ -599,6 +725,8 @@ export default function TenantsPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [showConviteModal, setShowConviteModal] = useState(false);
+  const [sucessoMensagem, setSucessoMensagem] = useState<string | null>(null);
 
   const updateUrl = useCallback(
     (newPage: number) => {
@@ -628,6 +756,12 @@ export default function TenantsPage() {
     carregar();
   }, [carregar]);
 
+  useEffect(() => {
+    if (!sucessoMensagem) return;
+    const timer = setTimeout(() => setSucessoMensagem(null), 3000);
+    return () => clearTimeout(timer);
+  }, [sucessoMensagem]);
+
   const handlePage = (novaPage: number) => {
     updateUrl(novaPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -654,6 +788,11 @@ export default function TenantsPage() {
     );
   };
 
+  const handleConviteEnviado = (email: string) => {
+    setShowConviteModal(false);
+    setSucessoMensagem(`Convite enviado para ${email}`);
+  };
+
   const totalAtivos = tenants.filter((t) => t.active).length;
 
   return (
@@ -662,6 +801,13 @@ export default function TenantsPage() {
         <ModalNovoTenant
           onClose={() => setShowModal(false)}
           onSaved={handleTenantCriado}
+        />
+      )}
+
+      {showConviteModal && (
+        <ModalConviteTenant
+          onClose={() => setShowConviteModal(false)}
+          onSent={handleConviteEnviado}
         />
       )}
 
@@ -676,13 +822,22 @@ export default function TenantsPage() {
                 : 'Gerencie todas as lojas da plataforma'}
             </p>
           </div>
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white rounded-xl transition-colors self-start sm:self-auto"
-          >
-            <IconPlus />
-            Novo Tenant
-          </button>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              onClick={() => setShowConviteModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-gray-200 bg-gray-800 border border-gray-700 hover:bg-gray-700 rounded-xl transition-colors"
+            >
+              <IconPlus />
+              + Convidar Tenant
+            </button>
+            <button
+              onClick={() => setShowModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white rounded-xl transition-colors"
+            >
+              <IconPlus />
+              Novo Tenant
+            </button>
+          </div>
         </div>
 
         {/* Cards de resumo */}
@@ -700,6 +855,14 @@ export default function TenantsPage() {
               <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Suspensos</p>
               <p className="text-2xl font-bold text-red-400 mt-1">{tenants.length - totalAtivos}</p>
             </div>
+          </div>
+        )}
+
+        {/* Toast de sucesso */}
+        {sucessoMensagem && (
+          <div className="flex items-center gap-2.5 bg-emerald-900/30 border border-emerald-800 text-emerald-400 rounded-xl px-4 py-3 text-sm">
+            <IconCheck />
+            <span>{sucessoMensagem}</span>
           </div>
         )}
 

@@ -34,3 +34,15 @@ export async function registrarEventoPublico(
 ): Promise<void> {
   await api.post(`/api/${slug}/eventos`, payload);
 }
+
+export async function registrarPedidoPublico(
+  slug: string,
+  dados: {
+    customer_name: string;
+    customer_phone: string;
+    items: Array<{ product_id: string; quantity: number }>;
+  },
+): Promise<{ id: string }> {
+  const response = await api.post<ApiResponse<{ id: string }>>(`/api/${slug}/pedidos`, dados);
+  return response.data.data;
+}

@@ -11,6 +11,8 @@ class Subscription extends Model
 {
     use BelongsToTenant, HasFactory, HasUuids;
 
+    protected $keyType = 'string';
+    public $incrementing = false;
     public $timestamps = false;
 
     protected $fillable = [
@@ -26,11 +28,6 @@ class Subscription extends Model
             'expires_at' => 'datetime',
             'created_at' => 'datetime',
         ];
-    }
-
-    public function tenant(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(Tenant::class);
     }
 
     public function isActive(): bool

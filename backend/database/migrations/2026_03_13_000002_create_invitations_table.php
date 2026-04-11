@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('token')->unique();
             $table->timestamp('accepted_at')->nullable();
             $table->timestamp('expires_at');
-            $table->timestamp('created_at')->useCurrent();
+            $table->timestamps();
 
             $table->foreign('tenant_id')->references('id')->on('tenants')->cascadeOnDelete();
         });

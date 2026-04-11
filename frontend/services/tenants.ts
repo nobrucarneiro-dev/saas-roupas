@@ -53,3 +53,7 @@ export async function listarUsuariosTenant(tenantId: string): Promise<ListarUsua
 export async function revogarSessoesUsuario(userId: string): Promise<void> {
   await api.delete(`/api/admin/usuarios/${userId}/sessoes`);
 }
+
+export async function convidarTenant(email: string): Promise<void> {
+  await api.post('/api/admin/convidar', { email });
+}

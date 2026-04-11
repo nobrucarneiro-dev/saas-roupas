@@ -1,5 +1,5 @@
 import api from './api';
-import type { ApiResponse, LoginForm, User, EsqueciSenhaForm, ResetarSenhaForm, AceitarConviteForm, CadastroForm } from '@/types';
+import type { ApiResponse, LoginForm, User, EsqueciSenhaForm, ResetarSenhaForm, TrocarSenhaForm, AceitarConviteForm, CadastroForm } from '@/types';
 
 export async function login(data: LoginForm): Promise<User> {
   const response = await api.post<ApiResponse<User>>('/api/auth/login', data);
@@ -23,6 +23,10 @@ export async function esqueciSenha(data: EsqueciSenhaForm): Promise<string> {
 export async function resetarSenha(data: ResetarSenhaForm): Promise<string> {
   const response = await api.post<ApiResponse<null>>('/api/auth/resetar-senha', data);
   return response.data.message;
+}
+
+export async function trocarSenha(dados: TrocarSenhaForm): Promise<void> {
+  await api.post('/api/auth/trocar-senha', dados);
 }
 
 export async function aceitarConvite(data: AceitarConviteForm): Promise<User> {

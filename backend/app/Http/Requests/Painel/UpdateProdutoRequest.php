@@ -17,12 +17,12 @@ class UpdateProdutoRequest extends FormRequest
             'name'        => ['sometimes', 'required', 'string', 'max:255'],
             'price'       => ['sometimes', 'required', 'numeric', 'min:0'],
             'description' => ['sometimes', 'nullable', 'string'],
-            'images'      => ['sometimes', 'nullable', 'array'],
-            'images.*'    => ['string', 'url'],
             'sizes'       => ['sometimes', 'nullable', 'array'],
             'sizes.*'     => ['string', 'max:20'],
             'stock'       => ['sometimes', 'nullable', 'integer', 'min:0'],
             'active'      => ['sometimes', 'boolean'],
+            'images'      => ['sometimes', 'nullable', 'array', 'max:5'],
+            'images.*'    => ['file', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
         ];
     }
 
@@ -37,7 +37,10 @@ class UpdateProdutoRequest extends FormRequest
             'stock.integer'   => 'O estoque deve ser um número inteiro.',
             'stock.min'       => 'O estoque não pode ser negativo.',
             'images.array'    => 'O campo imagens deve ser um array.',
-            'images.*.url'    => 'Cada imagem deve ser uma URL válida.',
+            'images.max'      => 'Máximo de 5 imagens por produto.',
+            'images.*.file'   => 'Cada item em imagens deve ser um arquivo válido.',
+            'images.*.max'    => 'Cada imagem não pode ter mais de 2 MB.',
+            'images.*.mimes'  => 'Formato inválido. Use JPG, JPEG, PNG ou WebP.',
         ];
     }
 }

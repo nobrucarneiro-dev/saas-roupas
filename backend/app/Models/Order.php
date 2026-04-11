@@ -11,6 +11,8 @@ class Order extends Model
 {
     use BelongsToTenant, HasFactory, HasUuids;
 
+    protected $keyType = 'string';
+    public $incrementing = false;
     public $timestamps = false;
 
     protected $fillable = [

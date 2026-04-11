@@ -7,9 +7,15 @@ use App\Http\Requests\Painel\UpdateLojaRequest;
 use App\Http\Resources\TenantResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
 
 class LojaController extends Controller
 {
+    private const QUALITY_WEBP = 85;
+
     public function show(Request $request): JsonResponse
     {
         $request->user()->loadMissing('tenant.activeSubscription');
@@ -25,9 +31,17 @@ class LojaController extends Controller
     public function update(UpdateLojaRequest $request): JsonResponse
     {
         $tenant = $request->user()->tenant;
+        $dados = $request->only(['name', 'whatsapp', 'instagram']);
 
-        $tenant->update($request->only(['name', 'whatsapp', 'instagram']));
+        if ($request->hasFile('logo')) {
+            if (! empty($tenant->logo)) {
+                $this->deletarArquivoR2($tenant->logo);
+            }
 
+            $dados['logo'] = $this->uploadLogo($request, $tenant->slug);
+        }
+
+        $tenant->update($dados);
         $tenant->load(['activeSubscription']);
 
         return response()->json([
@@ -35,5 +49,36 @@ class LojaController extends Controller
             'message' => 'Dados da loja atualizados com sucesso.',
             'status'  => 200,
         ]);
+    }
+
+    private function uploadLogo(UpdateLojaRequest $request, string $tenantSlug): string
+    {
+        $uuid = Str::uuid()->toString();
+        $path = "tenants/{$tenantSlug}/logo/{$uuid}.webp";
+
+        $manager = new ImageManager(new Driver());
+        $imagem = $manager->read($request->file('logo')->getRealPath());
+        $webpData = $imagem->toWebp(self::QUALITY_WEBP);
+
+        Storage::disk('r2')->put($path, $webpData->toString(), 'public');
+
+        return Storage::disk('r2')->url($path);
+    }
+
+    private function deletarArquivoR2(string $url): void
+    {
+        $baseUrl = rtrim(config('filesystems.disks.r2.url', ''), '/');
+
+        if (! $baseUrl || ! str_starts_with($url, $baseUrl)) {
+            return;
+        }
+
+        $path = ltrim(substr($url, strlen($baseUrl)), '/');
+
+        if ($path === '') {
+            return;
+        }
+
+        Storage::disk('r2')->delete($path);
     }
 }

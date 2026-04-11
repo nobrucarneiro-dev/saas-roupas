@@ -10,6 +10,10 @@ trait BelongsToTenant
     {
         static::addGlobalScope('tenant', function (Builder $query) {
             if (auth()->check() && auth()->user()->tenant_id !== null) {
+                // super_admin ignora o scope (sem filtro)
+                if (auth()->user()->role === 'super_admin') {
+                    return;
+                }
                 $query->where('tenant_id', auth()->user()->tenant_id);
             }
         });

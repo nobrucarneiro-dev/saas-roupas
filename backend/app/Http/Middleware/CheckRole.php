@@ -10,22 +10,16 @@ class CheckRole
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        $user = $request->user();
-
-        if (! $user) {
-            return response()->json([
-                'data'    => null,
-                'message' => 'Não autenticado.',
-                'status'  => 401,
-            ], 401);
+        if (! auth()->check()) {
+            return response()->json(['message' => 'Não autenticado.'], 401);
         }
 
-        if (! $user->hasRole(...$roles)) {
-            return response()->json([
-                'data'    => null,
-                'message' => 'Acesso não autorizado.',
-                'status'  => 403,
-            ], 403);
+        $allowedRoles = count($roles) === 1
+            ? array_map('trim', explode(',', $roles[0]))
+            : $roles;
+
+        if (! in_array(auth()->user()->role, $allowedRoles, true)) {
+            return response()->json(['message' => 'Acesso não autorizado.'], 403);
         }
 
         return $next($request);

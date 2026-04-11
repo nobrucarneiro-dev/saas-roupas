@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Jobs\NotificarPagamento;
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+
+class WebhookController extends Controller
+{
+    public function mercadopago(Request $request)
+    {
+        // Verificar assinatura do Mercado Pago
+        $signature = $request->header('x-signature');
+        $webhookSecret = config('services.mercadopago.webhook_secret');
+
+        if (!$this->verificarAssinatura($request, $signature, $webhookSecret)) {
+            Log::warning('Webhook MP: assinatura inválida', [
+                'signature' => $signature,
+                'ip' => $request->ip(),
+            ]);
+            // Retornar 200 para MP não retentar
+            return response()->json(['status' => 'ok'], 200);
+        }
+
+        $payload = $request->all();
+
+        Log::info('Webhook MP recebido', [
+            'type' => $payload['type'] ?? null,
+            'action' => $payload['action'] ?? null,
+            'data_id' => $payload['data']['id'] ?? null,
+        ]);
+
+        // Processar apenas eventos de pagamento aprovado
+        if (($payload['type'] ?? null) === 'payment' && ($payload['action'] ?? null) === 'payment.updated') {
+            $paymentId = $payload['data']['id'] ?? null;
+
+            if ($paymentId) {
+                $this->processarPagamento($paymentId);
+            }
+        }
+
+        // Sempre retornar 200 para MP não retentar
+        return response()->json(['status' => 'ok'], 200);
+    }
+
+    private function verificarAssinatura(Request $request, ?string $signature, ?string $secret): bool
+    {
+        if (!$signature || !$secret) {
+            return false;
+        }
+
+        // MP envia x-signature no formato: "ts=timestamp,v1=hash"
+        $parts = [];
+        foreach (explode(',', $signature) as $part) {
+            [$key, $value] = explode('=', $part, 2);
+            $parts[$key] = $value;
+        }
+
+        $timestamp = $parts['ts'] ?? null;
+        $hash = $parts['v1'] ?? null;
+
+        if (!$timestamp || !$hash) {
+            return false;
+        }
+
+        // Construir o payload para validação
+        $xRequestId = $request->header('x-request-id', '');
+        $dataId = $request->input('data.id', '');
+        $manifest = "id:{$dataId};request-id:{$xRequestId};ts:{$timestamp};";
+
+        // Calcular HMAC
+        $calculatedHash = hash_hmac('sha256', $manifest, $secret);
+
+        return hash_equals($calculatedHash, $hash);
+    }
+
+    private function processarPagamento(string $paymentId): void
+    {
+        try {
+            // Buscar informações do pagamento no Mercado Pago
+            $mpService = app(\App\Services\MercadoPagoService::class);
+            $payment = $mpService->getPayment($paymentId);
+
+            if ($payment['status'] !== 'approved') {
+                Log::info('Webhook MP: pagamento não aprovado', [
+                    'payment_id' => $paymentId,
+                    'status' => $payment['status'],
+                ]);
+                return;
+            }
+
+            // Buscar pedido pelo external_reference
+            $externalReference = $payment['external_reference'] ?? null;
+
+            if (!$externalReference) {
+                Log::warning('Webhook MP: external_reference não encontrado', [
+                    'payment_id' => $paymentId,
+                ]);
+                return;
+            }
+
+            $order = Order::where('id', $externalReference)->first();
+
+            if (!$order) {
+                Log::warning('Webhook MP: pedido não encontrado', [
+                    'payment_id' => $paymentId,
+                    'external_reference' => $externalReference,
+                ]);
+                return;
+            }
+
+            // Atualizar status do pedido
+            $order->status = 'paid';
+            $order->save();
+
+            Log::info('Webhook MP: pagamento processado', [
+                'payment_id' => $paymentId,
+                'order_id' => $order->id,
+            ]);
+
+            // Disparar job de notificação
+            dispatch(new NotificarPagamento($order->id));
+        } catch (\Exception $e) {
+            Log::error('Webhook MP: erro ao processar pagamento', [
+                'payment_id' => $paymentId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+}

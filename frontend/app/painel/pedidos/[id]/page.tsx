@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import type { Order, OrderStatus, OrderItem } from '@/types';
 import { buscarPedido, atualizarStatusPedido } from '@/services/pedidos';
+import { getAssinatura } from '@/services/assinatura';
+import { iniciarCheckout } from '@/services/checkout';
 
 // ─── Formatadores ─────────────────────────────────────────────────────────────
 
@@ -248,10 +250,6 @@ interface PainelStatusProps {
 function PainelStatus({ pedido, saving, onUpdate }: PainelStatusProps) {
   const [selecionado, setSelecionado] = useState<OrderStatus>(pedido.status);
 
-  useEffect(() => {
-    setSelecionado(pedido.status);
-  }, [pedido.status]);
-
   const mudou = selecionado !== pedido.status;
 
   return (
@@ -293,7 +291,6 @@ function PainelStatus({ pedido, saving, onUpdate }: PainelStatusProps) {
 
 export default function DetalhePedidoPage() {
   const params = useParams();
-  const router = useRouter();
   const id = params.id as string;
 
   const [pedido, setPedido] = useState<Order | null>(null);
@@ -301,6 +298,8 @@ export default function DetalhePedidoPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [isPlusPlan, setIsPlusPlan] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -315,9 +314,19 @@ export default function DetalhePedidoPage() {
     }
   }, [id]);
 
+  const carregarAssinatura = useCallback(async () => {
+    try {
+      const assinatura = await getAssinatura();
+      setIsPlusPlan(assinatura.plan === 'plus');
+    } catch {
+      setIsPlusPlan(false);
+    }
+  }, []);
+
   useEffect(() => {
     carregar();
-  }, [carregar]);
+    carregarAssinatura();
+  }, [carregar, carregarAssinatura]);
 
   const handleUpdateStatus = async (novoStatus: OrderStatus) => {
     if (!pedido) return;
@@ -332,6 +341,23 @@ export default function DetalhePedidoPage() {
       setError('Não foi possível atualizar o status. Tente novamente.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleGerarLinkPagamento = async () => {
+    if (!pedido) return;
+
+    setCheckoutLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    try {
+      const checkout = await iniciarCheckout(pedido.id);
+      window.location.href = checkout.checkout_url;
+    } catch {
+      setError('Não foi possível gerar o link de pagamento agora. Tente novamente em instantes.');
+    } finally {
+      setCheckoutLoading(false);
     }
   };
 
@@ -500,10 +526,28 @@ export default function DetalhePedidoPage() {
             </div>
             <div className="px-6 py-4">
               <PainelStatus
+                key={pedido.status}
                 pedido={pedido}
                 saving={saving}
                 onUpdate={handleUpdateStatus}
               />
+
+              {pedido.status === 'new' && isPlusPlan && (
+                <button
+                  onClick={handleGerarLinkPagamento}
+                  disabled={checkoutLoading}
+                  className="mt-3 w-full px-4 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center justify-center gap-2"
+                >
+                  {checkoutLoading ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Gerando link...
+                    </>
+                  ) : (
+                    '💳 Gerar link de pagamento'
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </div>

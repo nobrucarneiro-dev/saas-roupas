@@ -20,8 +20,7 @@ return new class extends Migration
             $table->integer('stock')->default(0);
             $table->boolean('active')->default(true);
             $table->timestamps();
-
-            $table->unique(['tenant_id', 'slug']);
+            $table->softDeletes();
         });
     }
 

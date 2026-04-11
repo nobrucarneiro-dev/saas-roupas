@@ -10,6 +10,8 @@ class Tenant extends Model
 {
     use HasFactory, HasUuids;
 
+    protected $keyType = 'string';
+    public $incrementing = false;
     public $timestamps = false;
 
     protected $fillable = [
@@ -17,6 +19,7 @@ class Tenant extends Model
         'slug',
         'whatsapp',
         'instagram',
+        'logo',
         'active',
     ];
 
@@ -48,9 +51,19 @@ class Tenant extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function subscription(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Subscription::class)->latestOfMany();
+    }
+
     public function subscriptions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Subscription::class);
+    }
+
+    public function invitations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Invitation::class);
     }
 
     public function activeSubscription(): \Illuminate\Database\Eloquent\Relations\HasOne
@@ -65,3 +78,4 @@ class Tenant extends Model
         return $this->active === true;
     }
 }
+

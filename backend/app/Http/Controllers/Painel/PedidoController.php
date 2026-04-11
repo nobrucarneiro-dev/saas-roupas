@@ -13,10 +13,7 @@ class PedidoController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $tenantId = $request->user()->tenant_id;
-
-        $query = Order::where('tenant_id', $tenantId)
-            ->with(['items.product'])
+        $query = Order::with(['items'])
             ->orderBy('created_at', 'desc');
 
         if ($request->filled('status')) {
@@ -40,13 +37,11 @@ class PedidoController extends Controller
 
     public function updateStatus(UpdatePedidoStatusRequest $request, string $id): JsonResponse
     {
-        $tenantId = $request->user()->tenant_id;
-
-        $pedido = Order::where('tenant_id', $tenantId)->findOrFail($id);
+        $pedido = Order::findOrFail($id);
         $pedido->update(['status' => $request->input('status')]);
 
         return response()->json([
-            'data'    => OrderResource::make($pedido->fresh(['items.product'])),
+            'data'    => OrderResource::make($pedido->fresh(['items'])),
             'message' => 'Status do pedido atualizado com sucesso.',
             'status'  => 200,
         ]);

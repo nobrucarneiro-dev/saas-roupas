@@ -8,38 +8,24 @@ use App\Http\Resources\UserResource;
 use App\Models\Invitation;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class EquipeController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $tenant = auth()->user()->tenant;
+        $tenantId = $request->user()->tenant_id;
 
-        $membros = User::where('tenant_id', $tenant->id)
-            ->where('role', '!=', 'super_admin')
+        $membros = User::where('tenant_id', $tenantId)
+            ->where('role', 'tenant_member')
             ->orderBy('name')
             ->get();
 
-        $convitesPendentes = Invitation::where('tenant_id', $tenant->id)
-            ->pending()
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(fn ($convite) => [
-                'id'         => $convite->id,
-                'email'      => $convite->email,
-                'role'       => $convite->role,
-                'expires_at' => $convite->expires_at->toIso8601String(),
-                'created_at' => $convite->created_at?->toIso8601String(),
-            ]);
-
         return response()->json([
-            'data' => [
-                'membros'           => UserResource::collection($membros),
-                'convites_pendentes' => $convitesPendentes,
-            ],
+            'data'    => UserResource::collection($membros),
             'message' => 'Equipe carregada com sucesso.',
             'status'  => 200,
         ]);
@@ -47,7 +33,7 @@ class EquipeController extends Controller
 
     public function convidar(StoreConviteRequest $request): JsonResponse
     {
-        $user   = auth()->user();
+        $user = $request->user();
         $tenant = $user->tenant;
 
         if (User::where('email', $request->email)->exists()) {
@@ -74,8 +60,8 @@ class EquipeController extends Controller
         $invitation = Invitation::create([
             'tenant_id'  => $tenant->id,
             'email'      => $request->email,
-            'role'       => $request->role,
-            'token'      => Str::random(64),
+            'role'       => 'tenant_member',
+            'token'      => (string) Str::uuid(),
             'expires_at' => now()->addHours(48),
         ]);
 
@@ -106,39 +92,18 @@ class EquipeController extends Controller
         ], 201);
     }
 
-    public function remover(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
-        $user   = auth()->user();
-        $tenant = $user->tenant;
+        $tenantId = $request->user()->tenant_id;
 
         $membro = User::where('id', $id)
-            ->where('tenant_id', $tenant->id)
-            ->first();
+            ->where('tenant_id', $tenantId)
+            ->where('role', 'tenant_member')
+            ->firstOrFail();
 
-        if (! $membro) {
-            return response()->json([
-                'data'    => null,
-                'message' => 'Membro não encontrado neste tenant.',
-                'status'  => 404,
-            ], 404);
-        }
-
-        if ($membro->role !== 'tenant_member') {
-            return response()->json([
-                'data'    => null,
-                'message' => 'Não é possível remover o proprietário da loja.',
-                'status'  => 403,
-            ], 403);
-        }
-
-        // Revogar todas as sessões e tokens antes de remover
         $membro->tokens()->delete();
         $membro->delete();
 
-        return response()->json([
-            'data'    => null,
-            'message' => 'Membro removido com sucesso.',
-            'status'  => 200,
-        ]);
+        return response()->json(null, 204);
     }
 }

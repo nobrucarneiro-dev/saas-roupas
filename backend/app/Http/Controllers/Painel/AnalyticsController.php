@@ -4,86 +4,92 @@ namespace App\Http\Controllers\Painel;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\ProductEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AnalyticsController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        $dias     = max(1, min(365, (int) $request->input('dias', 30)));
-        $desde    = now()->subDays($dias)->startOfDay();
+        $desde = now()->subDays(30)->startOfDay();
 
-        // Contagem de eventos por ação no período
-        $eventosPorAcao = ProductEvent::where('tenant_id', $tenantId)
+        // Query 1: Eventos de produtos (views e clicks) - Sem N+1
+        $eventosRaw = ProductEvent::select('product_id', 'action', DB::raw('count(*) as total'))
+            ->where('tenant_id', $tenantId)
             ->where('created_at', '>=', $desde)
-            ->selectRaw('action, count(*) as total')
-            ->groupBy('action')
-            ->pluck('total', 'action');
+            ->whereIn('action', ['view', 'whatsapp_click'])
+            ->groupBy('product_id', 'action')
+            ->get();
 
-        $visualizacoes   = (int) ($eventosPorAcao['view'] ?? 0);
-        $cliquesWhatsapp = (int) ($eventosPorAcao['whatsapp_click'] ?? 0);
-        $checkoutStart   = (int) ($eventosPorAcao['checkout_start'] ?? 0);
-        $compras         = (int) ($eventosPorAcao['purchase'] ?? 0);
+        // Query 2: Produtos básicos
+        $produtos = Product::where('tenant_id', $tenantId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
 
-        $taxaConversao = $visualizacoes > 0
-            ? round(($cliquesWhatsapp / $visualizacoes) * 100, 2)
-            : 0.0;
+        // Query 3: Pedidos do dia
+        $pedidosHoje = Order::where('tenant_id', $tenantId)
+            ->whereDate('created_at', today())
+            ->count();
 
-        // Pedidos no período
-        $pedidosQuery = Order::where('tenant_id', $tenantId)
-            ->where('created_at', '>=', $desde);
+        // Query 4: Pedidos da semana
+        $pedidosSemana = Order::where('tenant_id', $tenantId)
+            ->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])
+            ->count();
 
-        $totalPedidos = (clone $pedidosQuery)->count();
-
-        $pedidosPorStatus = (clone $pedidosQuery)
-            ->selectRaw('status, count(*) as total')
+        // Query 5: Pedidos por status - Sem N+1
+        $pedidosStatus = Order::select('status', DB::raw('count(*) as total'))
+            ->where('tenant_id', $tenantId)
             ->groupBy('status')
-            ->pluck('total', 'status');
+            ->get();
 
-        $receitaTotal = (clone $pedidosQuery)
-            ->whereIn('status', ['paid', 'shipped', 'delivered'])
-            ->sum('total');
+        // Montar array de eventos agrupados por produto
+        $agrupado = [];
+        foreach ($eventosRaw as $evento) {
+            $agrupado[$evento->product_id][$evento->action] = (int) $evento->total;
+        }
 
-        // Top 5 produtos mais vistos no período
-        $topProdutos = ProductEvent::where('tenant_id', $tenantId)
-            ->where('action', 'view')
-            ->where('created_at', '>=', $desde)
-            ->selectRaw('product_id, count(*) as visualizacoes')
-            ->groupBy('product_id')
-            ->orderByDesc('visualizacoes')
-            ->limit(5)
-            ->with('product:id,name,slug,price')
-            ->get()
-            ->map(fn (ProductEvent $e) => [
-                'produto_id'    => $e->product_id,
-                'nome'          => $e->product?->name,
-                'slug'          => $e->product?->slug,
-                'preco'         => $e->product?->price,
-                'visualizacoes' => (int) $e->visualizacoes,
-            ]);
+        // Montar array de produtos com métricas
+        $produtosData = $produtos->map(function (Product $produto) use ($agrupado) {
+            $views = (int) ($agrupado[$produto->id]['view'] ?? 0);
+            $clicks = (int) ($agrupado[$produto->id]['whatsapp_click'] ?? 0);
+            
+            return [
+                'product_id'       => $produto->id,
+                'product_name'     => $produto->name,
+                'views'            => $views,
+                'whatsapp_clicks'  => $clicks,
+                'taxa_conversao'   => $views > 0 ? round(($clicks / $views) * 100, 2) : 0,
+            ];
+        })->values();
+
+        // Montar array de pedidos por status
+        $porStatus = [
+            'new'       => 0,
+            'paid'      => 0,
+            'shipped'   => 0,
+            'delivered' => 0,
+        ];
+
+        foreach ($pedidosStatus as $item) {
+            if (isset($porStatus[$item->status])) {
+                $porStatus[$item->status] = (int) $item->total;
+            }
+        }
 
         return response()->json([
             'data' => [
-                'periodo_dias' => $dias,
-                'desde'        => $desde->toDateString(),
-                'eventos' => [
-                    'visualizacoes'    => $visualizacoes,
-                    'cliques_whatsapp' => $cliquesWhatsapp,
-                    'checkout_start'   => $checkoutStart,
-                    'compras'          => $compras,
-                    'taxa_conversao'   => $taxaConversao,
+                'produtos' => $produtosData,
+                'pedidos'  => [
+                    'hoje'       => $pedidosHoje,
+                    'semana'     => $pedidosSemana,
+                    'por_status' => $porStatus,
                 ],
-                'pedidos' => [
-                    'total'      => $totalPedidos,
-                    'por_status' => $pedidosPorStatus,
-                ],
-                'receita_total'   => round((float) $receitaTotal, 2),
-                'top_produtos'    => $topProdutos,
             ],
-            'message' => 'Métricas obtidas com sucesso.',
+            'message' => 'Analytics completo carregado com sucesso.',
             'status'  => 200,
         ]);
     }

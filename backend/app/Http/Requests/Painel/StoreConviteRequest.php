@@ -16,7 +16,7 @@ class StoreConviteRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email', 'max:255'],
-            'role'  => ['required', Rule::in(['tenant_member'])],
+            'role'  => ['sometimes', 'nullable', Rule::in(['tenant_member'])],
         ];
     }
 
@@ -25,7 +25,6 @@ class StoreConviteRequest extends FormRequest
         return [
             'email.required' => 'O e-mail é obrigatório.',
             'email.email'    => 'Informe um e-mail válido.',
-            'role.required'  => 'A role é obrigatória.',
             'role.in'        => 'A role do convite deve ser tenant_member.',
         ];
     }

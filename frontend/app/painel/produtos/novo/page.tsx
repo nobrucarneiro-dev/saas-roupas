@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { criarProduto, uploadImagem } from '@/services/produtos';
 import type { ProdutoForm } from '@/types';
+// Nota: O botão "Gerar com IA" não é exibido na criação de produto
+// porque ele requer product_id (disponível apenas após salvar o produto)
+// O botão está disponível na página de edição (/painel/produtos/[id])
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 

@@ -10,11 +10,14 @@ class OrderItem extends Model
 {
     use HasFactory, HasUuids;
 
+    protected $keyType = 'string';
+    public $incrementing = false;
     public $timestamps = false;
 
     protected $fillable = [
         'order_id',
         'product_id',
+        'product_name',
         'price',
         'quantity',
     ];

@@ -15,6 +15,7 @@ class TenantResource extends JsonResource
             'slug'                => $this->slug,
             'whatsapp'            => $this->whatsapp,
             'instagram'           => $this->instagram,
+            'logo'                => $this->logo,
             'active'              => $this->active,
             'created_at'          => $this->created_at?->toIso8601String(),
             'active_subscription' => SubscriptionResource::make($this->whenLoaded('activeSubscription')),
