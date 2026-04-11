@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\Tenant;
 use MercadoPago\MercadoPagoConfig;
 use MercadoPago\Client\Preference\PreferenceClient;
 use MercadoPago\Client\Payment\PaymentClient;
+use MercadoPago\Client\PreApproval\PreApprovalClient;
 use MercadoPago\Exceptions\MPApiException;
 
 class MercadoPagoService
@@ -85,5 +87,65 @@ class MercadoPagoService
             'transaction_amount' => $payment->transaction_amount,
             'date_approved' => $payment->date_approved,
         ];
+    }
+
+    /**
+     * Cria uma assinatura (preapproval) no Mercado Pago
+     *
+     * @param Tenant $tenant
+     * @param string $plan ('basic' ou 'plus')
+     * @return array
+     * @throws MPApiException
+     */
+    public function criarAssinatura(Tenant $tenant, string $plan): array
+    {
+        if ($plan !== 'plus') {
+            throw new \InvalidArgumentException('Apenas o plano Plus requer assinatura via Mercado Pago');
+        }
+
+        // Valores do plano Plus (ajustar conforme necessário)
+        $planConfig = [
+            'plus' => [
+                'amount' => 49.90, // R$ 49,90/mês
+                'frequency' => 1,
+                'frequency_type' => 'months',
+            ],
+        ];
+
+        $config = $planConfig[$plan];
+        $frontendUrl = config('app.frontend_url');
+        $backendUrl = config('app.url');
+
+        $preapprovalData = [
+            'reason' => "Assinatura Plano Plus - {$tenant->name}",
+            'auto_recurring' => [
+                'frequency' => $config['frequency'],
+                'frequency_type' => $config['frequency_type'],
+                'transaction_amount' => $config['amount'],
+                'currency_id' => 'BRL',
+            ],
+            'back_url' => "{$frontendUrl}/painel/assinatura?status=success",
+            'payer_email' => $tenant->owner->email ?? '',
+            'external_reference' => $tenant->id,
+            'status' => 'pending',
+        ];
+
+        try {
+            $client = new PreApprovalClient();
+            $preapproval = $client->create($preapprovalData);
+
+            return [
+                'preapproval_id' => $preapproval->id,
+                'init_point' => $preapproval->init_point,
+                'status' => $preapproval->status,
+            ];
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Erro ao criar assinatura MP', [
+                'tenant_id' => $tenant->id,
+                'plan' => $plan,
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
+        }
     }
 }

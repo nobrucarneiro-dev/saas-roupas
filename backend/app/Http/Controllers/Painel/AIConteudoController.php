@@ -20,10 +20,13 @@ class AIConteudoController extends Controller
         /** @var Tenant $tenant */
         $tenant = $request->user()->tenant;
         
-        if ($tenant->subscription_plan !== 'plus') {
+        $subscription = $tenant->activeSubscription;
+        
+        if (!$subscription || !$subscription->isPlus()) {
             return response()->json([
-                'message' => 'Disponível apenas no plano plus',
-            ], 422);
+                'message' => 'Disponível apenas no plano Plus',
+                'status' => 403,
+            ], 403);
         }
 
         // Validar entrada

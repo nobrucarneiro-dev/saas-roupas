@@ -2,10 +2,20 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm install
+# Instalar dependências do sistema
+RUN apk add --no-cache libc6-compat
 
-COPY . .
+# Copiar package.json e package-lock.json
+COPY frontend/package*.json ./
 
+# Instalar dependências
+RUN npm ci
+
+# Copiar código fonte (será sobrescrito pelo volume em dev)
+COPY frontend/ ./
+
+# Expor porta
 EXPOSE 3000
+
+# Comando para desenvolvimento com hot reload
 CMD ["npm", "run", "dev"]

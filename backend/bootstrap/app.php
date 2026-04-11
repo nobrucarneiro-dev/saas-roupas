@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => \App\Http\Middleware\CheckRole::class,
+            'plus' => \App\Http\Middleware\EnsurePlusPlan::class,
         ]);
 
         // Excluir webhook do Mercado Pago da verificação CSRF

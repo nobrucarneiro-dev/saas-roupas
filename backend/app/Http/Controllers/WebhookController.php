@@ -129,4 +129,86 @@ class WebhookController extends Controller
             ]);
         }
     }
+
+    /**
+     * Webhook para assinaturas (preapprovals) do Mercado Pago
+     */
+    public function subscription(Request $request)
+    {
+        $payload = $request->all();
+
+        Log::info('Webhook MP Subscription recebido', [
+            'type' => $payload['type'] ?? null,
+            'action' => $payload['action'] ?? null,
+            'data_id' => $payload['data']['id'] ?? null,
+        ]);
+
+        // Processar apenas eventos de preapproval
+        if (($payload['type'] ?? null) === 'subscription_preapproval') {
+            $preapprovalId = $payload['data']['id'] ?? null;
+
+            if ($preapprovalId) {
+                $this->processarAssinatura($preapprovalId);
+            }
+        }
+
+        return response()->json(['status' => 'ok'], 200);
+    }
+
+    private function processarAssinatura(string $preapprovalId): void
+    {
+        try {
+            // Buscar assinatura no banco
+            $subscription = \App\Models\Subscription::where('mp_subscription_id', $preapprovalId)
+                ->orWhere('mp_preapproval_id', $preapprovalId)
+                ->first();
+
+            if (!$subscription) {
+                Log::warning('Webhook MP Subscription: assinatura não encontrada', [
+                    'preapproval_id' => $preapprovalId,
+                ]);
+                return;
+            }
+
+            // Buscar status atual no Mercado Pago
+            $client = new \MercadoPago\Client\PreApproval\PreApprovalClient();
+            $preapproval = $client->get($preapprovalId);
+
+            Log::info('Webhook MP Subscription: status', [
+                'preapproval_id' => $preapprovalId,
+                'status' => $preapproval->status,
+                'subscription_id' => $subscription->id,
+            ]);
+
+            // Atualizar status da assinatura baseado no MP
+            switch ($preapproval->status) {
+                case 'authorized':
+                case 'active':
+                    $subscription->status = 'active';
+                    $subscription->expires_at = now()->addMonth();
+                    break;
+                
+                case 'paused':
+                    $subscription->status = 'inactive';
+                    break;
+                
+                case 'cancelled':
+                    $subscription->status = 'inactive';
+                    break;
+            }
+
+            $subscription->save();
+
+            Log::info('Webhook MP Subscription: assinatura atualizada', [
+                'subscription_id' => $subscription->id,
+                'new_status' => $subscription->status,
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Webhook MP Subscription: erro ao processar', [
+                'preapproval_id' => $preapprovalId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
 }

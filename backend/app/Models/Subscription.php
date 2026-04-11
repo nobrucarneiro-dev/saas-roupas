@@ -18,6 +18,8 @@ class Subscription extends Model
     protected $fillable = [
         'tenant_id',
         'plan',
+        'mp_subscription_id',
+        'mp_preapproval_id',
         'status',
         'expires_at',
     ];

@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\InvitationController as AdminInvitationController
 use App\Http\Controllers\Admin\TenantController as AdminTenantController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\LojaPublicaController;
 use App\Http\Controllers\Painel\AIConteudoController;
 use App\Http\Controllers\Painel\AnalyticsController;
@@ -17,6 +18,16 @@ use App\Http\Controllers\Painel\ProdutoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok']));
+
+/*
+|--------------------------------------------------------------------------
+| Cliente — acompanhar pedidos (sem autenticação formal)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('cliente')->name('cliente.')->middleware('throttle:60,1')->group(function () {
+    Route::get('/pedidos', [ClienteController::class, 'pedidos'])->name('pedidos.index');
+    Route::get('/pedidos/{id}', [ClienteController::class, 'pedido'])->name('pedidos.show');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -70,6 +81,7 @@ Route::prefix('painel')->name('painel.')->middleware(['auth:sanctum', 'role:tena
 
         Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
         Route::get('/assinatura', [AssinaturaController::class, 'show'])->name('assinatura.show');
+        Route::post('/assinatura', [AssinaturaController::class, 'store'])->name('assinatura.store');
 
         Route::get('/equipe', [EquipeController::class, 'index'])->name('equipe.index');
         Route::post('/equipe/convidar', [EquipeController::class, 'convidar'])->name('equipe.convidar');
@@ -98,6 +110,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'role:super_
 
 // Webhook público — sem autenticação
 Route::post('/webhook/mercadopago', [\App\Http\Controllers\WebhookController::class, 'mercadopago']);
+Route::post('/webhook/mercadopago/subscription', [\App\Http\Controllers\WebhookController::class, 'subscription']);
 
 /*
 |--------------------------------------------------------------------------
