@@ -8,10 +8,16 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 *.key
 *.pem
 *.crt
 *.cer
+
+# Arquivos de produção (NUNCA commitar!)
+.env.production
+.env.local
+.env.*.local
 
 # -------------------------------------------
 # Backend Laravel
@@ -96,6 +102,65 @@ Homestead.yaml
 auth.json
 
 # -------------------------------------------
-# Misc
+# SSL/Certificados (Let's Encrypt)
+# -------------------------------------------
+docker/nginx/ssl/
+docker/nginx/certbot/conf/
+docker/nginx/certbot/www/
+
+# -------------------------------------------
+# Backups
+# -------------------------------------------
+backups/
+*.sql
+*.sql.gz
+*.dump
+
+# -------------------------------------------
+# Logs
 # -------------------------------------------
 *.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# -------------------------------------------
+# Docker local
+# -------------------------------------------
+.docker/
+
+# -------------------------------------------
+# Temporários
+# -------------------------------------------
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*~
+
+# -------------------------------------------
+# MacOS
+# -------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+
+# -------------------------------------------
+# Windows
+# -------------------------------------------
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# -------------------------------------------
+# Misc
+# -------------------------------------------
+.phpunit.result.cache
+.phpunit.cache
