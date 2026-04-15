@@ -1,5 +1,6 @@
 services:
   laravel:
+    user: "0:0"
     build:
       context: .
       dockerfile: docker/laravel/Dockerfile.prod
@@ -7,6 +8,7 @@ services:
     volumes:
       - ./backend/storage:/var/www/storage
       - ./backend/bootstrap/cache:/var/www/bootstrap/cache
+      - ./backend/.env:/var/www/.env
     env_file:
       - .env.production
     depends_on:
@@ -21,6 +23,7 @@ services:
       retries: 3
 
   laravel-queue:
+    user: "0:0"
     build:
       context: .
       dockerfile: docker/laravel/Dockerfile.prod
@@ -28,6 +31,7 @@ services:
     command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
     volumes:
       - ./backend/storage:/var/www/storage
+      - ./backend/.env:/var/www/.env   
     env_file:
       - .env.production
     depends_on:
@@ -42,6 +46,7 @@ services:
       retries: 3
 
   laravel-scheduler:
+    user: "0:0"
     build:
       context: .
       dockerfile: docker/laravel/Dockerfile.prod
@@ -106,6 +111,7 @@ services:
       - .env.production
     volumes:
       - redis_data:/data
+      - ./backend/.env:/var/www/.env   
     networks:
       - app-network
     healthcheck:

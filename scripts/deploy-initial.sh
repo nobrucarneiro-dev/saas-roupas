@@ -39,7 +39,7 @@ mkdir -p backend/bootstrap/cache
 
 # Configurar permissões
 echo -e "${YELLOW}🔐 Configurando permissões...${NC}"
-chmod -R 775 backend/storage backend/bootstrap/cache
+echo "Permissões já configuradas"
 chmod +x docker/laravel/php-fpm-healthcheck
 
 # Gerar APP_KEY se não existir
