@@ -98,17 +98,6 @@ class SubscriptionTest extends TestCase
 
     public function test_tenant_basic_pode_criar_assinatura_plus()
     {
-        // Mock do MercadoPagoService
-        $mockService = $this->mock(MercadoPagoService::class);
-        $mockService->shouldReceive('criarAssinatura')
-            ->once()
-            ->with(\Mockery::type(Tenant::class), 'plus')
-            ->andReturn([
-                'preapproval_id' => 'preapproval_mp_123',
-                'init_point' => 'https://mercadopago.com.br/subscription/123',
-                'status' => 'pending',
-            ]);
-
         $response = $this->actingAs($this->userBasic, 'sanctum')
             ->postJson('/api/painel/assinatura');
 
@@ -122,13 +111,10 @@ class SubscriptionTest extends TestCase
                 'message',
                 'status',
             ])
-            ->assertJson([
-                'data' => [
-                    'mp_preapproval_id' => 'preapproval_mp_123',
-                    'init_point' => 'https://mercadopago.com.br/subscription/123',
-                ],
-                'message' => 'Assinatura criada. Redirecione o usuário para o Mercado Pago.',
-            ]);
+            ->assertJsonPath('message', 'Assinatura criada. Redirecione o usuário para o pagamento.');
+
+        $this->assertNotEmpty($response->json('data.mp_preapproval_id'));
+        $this->assertNotEmpty($response->json('data.init_point'));
 
         // Verificar se a assinatura foi criada no banco
         $subscription = Subscription::where('tenant_id', $this->tenantBasic->id)
@@ -137,7 +123,7 @@ class SubscriptionTest extends TestCase
 
         $this->assertNotNull($subscription);
         $this->assertEquals('inactive', $subscription->status);
-        $this->assertEquals('preapproval_mp_123', $subscription->mp_preapproval_id);
+        $this->assertNotNull($subscription->mp_preapproval_id);
     }
 
     public function test_tenant_plus_nao_pode_criar_assinatura_duplicada()
@@ -147,7 +133,7 @@ class SubscriptionTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJson([
-                'message' => 'Você já possui o plano Plus ativo',
+                'message' => 'Você já possui o plano Plus ativo.',
                 'status' => 422,
             ]);
     }

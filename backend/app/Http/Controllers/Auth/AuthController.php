@@ -73,7 +73,9 @@ class AuthController extends Controller
             ], 401);
         }
 
-        $request->session()->regenerate();
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
         $user->load('tenant');
 
         Log::info('[Auth] Login bem-sucedido', [
@@ -95,8 +97,10 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json(null, 204);
     }
@@ -269,7 +273,9 @@ class AuthController extends Controller
         $invitation->update(['accepted_at' => now()]);
 
         Auth::login($user);
-        $request->session()->regenerate();
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         $user->load('tenant');
 
@@ -324,7 +330,9 @@ class AuthController extends Controller
         // recria a sessão atual para manter o usuário logado neste device
         $user->tokens()->delete();
         DB::table('sessions')->where('user_id', $user->id)->delete();
-        $request->session()->regenerate();
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         Log::info('[Auth] Senha alterada com sucesso', ['user_id' => $user->id]);
 
@@ -345,8 +353,10 @@ class AuthController extends Controller
         DB::table('sessions')->where('user_id', $user->id)->delete();
 
         Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         Log::info('[Auth] Logout de todos os dispositivos', [
             'user_id' => $user->id,
@@ -394,12 +404,15 @@ class AuthController extends Controller
             'password'  => Hash::make($request->password),
             'role'      => 'tenant_owner',
             'tenant_id' => $tenant->id,
+            'active'    => true,
         ]);
 
         event(new Registered($user));
 
         Auth::login($user);
-        $request->session()->regenerate();
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         $user->load('tenant');
 

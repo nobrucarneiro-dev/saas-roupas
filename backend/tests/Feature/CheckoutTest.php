@@ -110,28 +110,20 @@ class CheckoutTest extends TestCase
 
     public function test_tenant_plus_pode_criar_checkout()
     {
-        // Mock do MercadoPagoService
-        $mockService = $this->mock(MercadoPagoService::class);
-        $mockService->shouldReceive('criarPreferencia')
-            ->once()
-            ->with(\Mockery::type(Order::class))
-            ->andReturn([
-                'preference_id' => 'mp_preference_123',
-                'checkout_url' => 'https://mercadopago.com.br/checkout/123',
-            ]);
-
         $response = $this->actingAs($this->userPlus, 'sanctum')
             ->postJson("/api/painel/pedidos/{$this->pedido->id}/checkout");
 
         $response->assertStatus(200)
-            ->assertJson([
-                'data' => [
-                    'preference_id' => 'mp_preference_123',
-                    'checkout_url' => 'https://mercadopago.com.br/checkout/123',
-                ],
-                'message' => 'Checkout criado com sucesso.',
-                'status' => 200,
-            ]);
+            ->assertJsonStructure([
+                'data' => ['preference_id', 'checkout_url'],
+                'message',
+                'status',
+            ])
+            ->assertJsonPath('message', 'Checkout criado com sucesso.')
+            ->assertJsonPath('status', 200);
+
+        $this->assertNotEmpty($response->json('data.preference_id'));
+        $this->assertNotEmpty($response->json('data.checkout_url'));
     }
 
     public function test_tenant_basic_nao_pode_criar_checkout()

@@ -5,9 +5,12 @@ namespace App\Providers;
 use App\Contracts\PaymentProvider;
 use App\Services\MercadoPagoService;
 use App\Services\MockPaymentProvider;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -32,6 +35,20 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by('ip:' . $request->ip()),
                 Limit::perMinute(5)->by('email:' . Str::lower($request->input('email', ''))),
             ];
+        });
+
+        // A rota de verificação está dentro do grupo name('auth.'), então
+        // o nome real é 'auth.verification.verify', não 'verification.verify'.
+        // Sobrescrevemos a URL gerada pelo VerifyEmail notification para usar o nome correto.
+        VerifyEmail::createUrlUsing(function ($notifiable) {
+            return URL::temporarySignedRoute(
+                'auth.verification.verify',
+                Carbon::now()->addMinutes(config('auth.verification.expire', 60)),
+                [
+                    'id'   => $notifiable->getKey(),
+                    'hash' => sha1($notifiable->getEmailForVerification()),
+                ]
+            );
         });
     }
 }
