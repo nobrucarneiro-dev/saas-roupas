@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { Subscription, SubscriptionPlan, SubscriptionStatus } from '@/types';
-import { getAssinatura, assinar } from '@/services/assinatura';
+import { useAssinatura } from '@/hooks/useAssinatura';
 
 function formatDate(date: string): string {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -13,18 +13,13 @@ function formatDate(date: string): string {
 }
 
 function getRemainingDays(expiresAt: string): number {
-  const now = new Date();
+  const now    = new Date();
   const expiry = new Date(expiresAt);
 
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startOfExpiry = new Date(
-    expiry.getFullYear(),
-    expiry.getMonth(),
-    expiry.getDate(),
-  ).getTime();
+  const startOfToday  = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfExpiry = new Date(expiry.getFullYear(), expiry.getMonth(), expiry.getDate()).getTime();
 
-  const diffMs = startOfExpiry - startOfToday;
-  return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+  return Math.max(0, Math.ceil((startOfExpiry - startOfToday) / (1000 * 60 * 60 * 24)));
 }
 
 function SkeletonCard() {
@@ -116,53 +111,17 @@ function StatusAlert({ assinatura }: { assinatura: Subscription }) {
 }
 
 export default function AssinaturaPage() {
-  const [assinatura, setAssinatura] = useState<Subscription | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [upgrading, setUpgrading] = useState(false);
+  const { assinatura, loading, error, upgrading, handleUpgrade } = useAssinatura();
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const data = await getAssinatura();
-        setAssinatura(data);
-      } catch {
-        setError('Não foi possível carregar os dados da assinatura.');
-      } finally {
-        setLoading(false);
-      }
-    }
+  const expiresAtLabel = useMemo(
+    () => (assinatura ? formatDate(assinatura.expires_at) : ''),
+    [assinatura],
+  );
 
-    load();
-  }, []);
-
-  const expiresAtLabel = useMemo(() => {
-    if (!assinatura) return '';
-    return formatDate(assinatura.expires_at);
-  }, [assinatura]);
-
-  const handleUpgrade = async () => {
-    if (!assinatura || assinatura.plan === 'plus') return;
-
-    setUpgrading(true);
-    setError(null);
-
-    try {
-      const result = await assinar('plus');
-      // Redirecionar para o Mercado Pago
-      window.location.href = result.init_point;
-    } catch (err: any) {
-      setError(
-        err.response?.data?.message || 
-        'Erro ao iniciar upgrade. Tente novamente.'
-      );
-      setUpgrading(false);
-    }
-  };
-
-  const showUpgrade = assinatura && 
-                      assinatura.plan === 'basic' && 
-                      (assinatura.status === 'active' || assinatura.status === 'trial');
+  const showUpgrade =
+    assinatura &&
+    assinatura.plan === 'basic' &&
+    (assinatura.status === 'active' || assinatura.status === 'trial');
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -227,53 +186,24 @@ export default function AssinaturaPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-                <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-6 h-6 bg-violet-600 rounded-full flex items-center justify-center">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
+                {[
+                  { title: 'Checkout integrado', desc: 'Pagamentos via Mercado Pago' },
+                  { title: 'IA para anúncios', desc: 'Gere posts automáticos' },
+                  { title: 'Produtos ilimitados', desc: 'Sem limite de cadastro' },
+                  { title: 'Suporte prioritário', desc: 'Atendimento especializado' },
+                ].map((feature) => (
+                  <div key={feature.title} className="flex items-start gap-3">
+                    <div className="flex-shrink-0 w-6 h-6 bg-violet-600 rounded-full flex items-center justify-center">
+                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-900">{feature.title}</p>
+                      <p className="text-sm text-gray-600">{feature.desc}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-semibold text-gray-900">Checkout integrado</p>
-                    <p className="text-sm text-gray-600">Pagamentos via Mercado Pago</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-6 h-6 bg-violet-600 rounded-full flex items-center justify-center">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-900">IA para anúncios</p>
-                    <p className="text-sm text-gray-600">Gere posts automáticos</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-6 h-6 bg-violet-600 rounded-full flex items-center justify-center">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-900">Produtos ilimitados</p>
-                    <p className="text-sm text-gray-600">Sem limite de cadastro</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-6 h-6 bg-violet-600 rounded-full flex items-center justify-center">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-900">Suporte prioritário</p>
-                    <p className="text-sm text-gray-600">Atendimento especializado</p>
-                  </div>
-                </div>
+                ))}
               </div>
 
               <button

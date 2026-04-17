@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { Order, OrderStatus, OrderItem } from '@/types';
 import { buscarPedido, atualizarStatusPedido } from '@/services/pedidos';
 import { getAssinatura } from '@/services/assinatura';
-import { iniciarCheckout } from '@/services/checkout';
+import { useCheckout } from '@/hooks/useCheckout';
 
 // ─── Formatadores ─────────────────────────────────────────────────────────────
 
@@ -299,7 +299,7 @@ export default function DetalhePedidoPage() {
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPlusPlan, setIsPlusPlan] = useState(false);
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const { loading: checkoutLoading, error: checkoutError, clearError: clearCheckoutError, gerarLinkPagamento } = useCheckout();
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -344,21 +344,10 @@ export default function DetalhePedidoPage() {
     }
   };
 
-  const handleGerarLinkPagamento = async () => {
+  const handleGerarLinkPagamento = () => {
     if (!pedido) return;
-
-    setCheckoutLoading(true);
-    setError(null);
     setSuccessMsg(null);
-
-    try {
-      const checkout = await iniciarCheckout(pedido.id);
-      window.location.href = checkout.checkout_url;
-    } catch {
-      setError('Não foi possível gerar o link de pagamento agora. Tente novamente em instantes.');
-    } finally {
-      setCheckoutLoading(false);
-    }
+    gerarLinkPagamento(pedido.id);
   };
 
   const whatsappLink = pedido
@@ -432,6 +421,12 @@ export default function DetalhePedidoPage() {
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm flex items-center justify-between">
           {error}
           <button onClick={() => setError(null)} className="text-red-500 hover:text-red-700 ml-4 text-lg leading-none">×</button>
+        </div>
+      )}
+      {checkoutError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm flex items-center justify-between">
+          {checkoutError}
+          <button onClick={clearCheckoutError} className="text-red-500 hover:text-red-700 ml-4 text-lg leading-none">×</button>
         </div>
       )}
 
