@@ -35,24 +35,45 @@ Route::prefix('cliente')->name('cliente.')->middleware('throttle:60,1')->group(f
 |--------------------------------------------------------------------------
 */
 Route::prefix('auth')->name('auth.')->group(function () {
-    Route::post('/login', [AuthController::class, 'login'])->name('login');
-    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    Route::get('/me', [AuthController::class, 'me'])->middleware('auth:sanctum')->name('me');
-    Route::post('/esqueci-senha', [AuthController::class, 'esqueciSenha'])->name('esqueci-senha');
-    Route::post('/resetar-senha', [AuthController::class, 'resetarSenha'])->name('resetar-senha');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:auth.login')
+        ->name('login');
+
+    Route::post('/logout', [AuthController::class, 'logout'])
+        ->name('logout');
+
+    Route::get('/me', [AuthController::class, 'me'])
+        ->middleware('auth:sanctum')
+        ->name('me');
+
+    Route::post('/esqueci-senha', [AuthController::class, 'esqueciSenha'])
+        ->middleware('throttle:5,1')
+        ->name('esqueci-senha');
+
+    Route::post('/resetar-senha', [AuthController::class, 'resetarSenha'])
+        ->middleware('throttle:5,1')
+        ->name('resetar-senha');
 
     Route::get('/verificar-email/{id}/{hash}', [AuthController::class, 'verificarEmail'])
         ->middleware(['signed'])
         ->name('verification.verify');
 
     Route::post('/aceitar-convite', [AuthController::class, 'aceitarConvite'])
+        ->middleware('throttle:10,1')
         ->name('aceitar-convite');
 
     Route::post('/cadastro', [AuthController::class, 'cadastro'])
+        ->middleware('throttle:5,1')
         ->name('cadastro');
 
     Route::middleware('auth:sanctum')->group(function () {
-        Route::post('/trocar-senha', [AuthController::class, 'trocarSenha'])->name('trocar-senha');
+        Route::post('/trocar-senha', [AuthController::class, 'trocarSenha'])
+            ->middleware('throttle:5,1')
+            ->name('trocar-senha');
+
+        Route::post('/logout-all', [AuthController::class, 'logoutAllDevices'])
+            ->middleware('throttle:5,1')
+            ->name('logout-all');
     });
 });
 
@@ -73,6 +94,7 @@ Route::prefix('painel')->name('painel.')->middleware(['auth:sanctum', 'role:tena
     Route::post('/imagens', [ImagemController::class, 'store'])->name('imagens.store');
 
     Route::get('/pedidos', [PedidoController::class, 'index'])->name('pedidos.index');
+    Route::get('/pedidos/{id}', [PedidoController::class, 'show'])->name('pedidos.show');
     Route::put('/pedidos/{id}/status', [PedidoController::class, 'updateStatus'])->name('pedidos.update-status');
     Route::post('/pedidos/{id}/checkout', [PainelCheckoutController::class, 'store'])->name('pedidos.checkout');
 

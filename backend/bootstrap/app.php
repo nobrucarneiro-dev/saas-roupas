@@ -21,9 +21,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         $middleware->alias([
-            'role' => \App\Http\Middleware\CheckRole::class,
-            'plus' => \App\Http\Middleware\EnsurePlusPlan::class,
+            'role'        => \App\Http\Middleware\CheckRole::class,
+            'plus'        => \App\Http\Middleware\EnsurePlusPlan::class,
+            'user.active' => \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
+
+        // Aplica security headers em todas as respostas da API
+        $middleware->appendToGroup('api', \App\Http\Middleware\SecurityHeaders::class);
+
+        // Verifica se o usuário autenticado ainda está ativo a cada request
+        $middleware->appendToGroup('api', \App\Http\Middleware\EnsureUserIsActive::class);
 
         // Excluir webhook do Mercado Pago da verificação CSRF
         $middleware->validateCsrfTokens(except: [

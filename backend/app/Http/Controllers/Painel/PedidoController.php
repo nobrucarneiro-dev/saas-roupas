@@ -11,6 +11,17 @@ use Illuminate\Http\Request;
 
 class PedidoController extends Controller
 {
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $pedido = Order::with(['items.product'])->findOrFail($id);
+
+        return response()->json([
+            'data'    => OrderResource::make($pedido),
+            'message' => 'Pedido carregado com sucesso.',
+            'status'  => 200,
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = Order::with(['items'])

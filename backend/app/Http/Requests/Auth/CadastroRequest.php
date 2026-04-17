@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class CadastroRequest extends FormRequest
@@ -10,6 +11,26 @@ class CadastroRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Normaliza inputs antes da validação:
+     * - email: lowercase + trim
+     * - loja_slug: slug seguro via Str::slug
+     * - instagram: remove @ prefixo + trim
+     * - whatsapp: somente dígitos
+     */
+    protected function prepareForValidation(): void
+    {
+        $instagram = ltrim(trim($this->instagram ?? ''), '@') ?: null;
+        $whatsapp  = preg_replace('/\D/', '', $this->whatsapp ?? '') ?: null;
+
+        $this->merge([
+            'email'     => strtolower(trim($this->email ?? '')),
+            'loja_slug' => Str::slug($this->loja_slug ?? ''),
+            'instagram' => $instagram,
+            'whatsapp'  => $whatsapp,
+        ]);
     }
 
     public function rules(): array

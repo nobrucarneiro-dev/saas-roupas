@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Contracts\PaymentProvider;
 use App\Models\Order;
 use App\Models\Tenant;
 use MercadoPago\MercadoPagoConfig;
@@ -10,7 +11,7 @@ use MercadoPago\Client\Payment\PaymentClient;
 use MercadoPago\Client\PreApproval\PreApprovalClient;
 use MercadoPago\Exceptions\MPApiException;
 
-class MercadoPagoService
+class MercadoPagoService implements PaymentProvider
 {
     public function __construct()
     {

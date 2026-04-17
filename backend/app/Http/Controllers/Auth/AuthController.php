@@ -3,14 +3,19 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\CadastroRequest;
 use App\Models\Invitation;
+use App\Models\Subscription;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -20,46 +25,72 @@ class AuthController extends Controller
 {
     /**
      * POST /api/auth/login
-     * Valida email+password. Auth::attempt(). Regenera sessão.
-     * Retorna user+role+tenant. 401 se falhar.
      */
     public function login(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'email' => ['required', 'email'],
+            'email'    => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'message' => 'Dados inválidos',
-                'errors' => $validator->errors(),
+                'errors'  => $validator->errors(),
             ], 422);
         }
 
-        $credentials = $request->only('email', 'password');
+        // Normaliza email antes de tentar autenticação
+        $credentials = [
+            'email'    => strtolower(trim($request->email)),
+            'password' => $request->password,
+        ];
 
         if (!Auth::attempt($credentials)) {
+            Log::warning('[Auth] Login falhou', [
+                'email' => $credentials['email'],
+                'ip'    => $request->ip(),
+            ]);
+
+            return response()->json([
+                'message' => 'Credenciais inválidas',
+            ], 401);
+        }
+
+        $user = Auth::user();
+
+        // Bloqueia usuários suspensos sem revelar o motivo real
+        if (!$user->active) {
+            Auth::logout();
+
+            Log::warning('[Auth] Login bloqueado — usuário inativo', [
+                'user_id' => $user->id,
+                'ip'      => $request->ip(),
+            ]);
+
             return response()->json([
                 'message' => 'Credenciais inválidas',
             ], 401);
         }
 
         $request->session()->regenerate();
-
-        $user = Auth::user();
         $user->load('tenant');
 
+        Log::info('[Auth] Login bem-sucedido', [
+            'user_id' => $user->id,
+            'role'    => $user->role,
+            'ip'      => $request->ip(),
+        ]);
+
         return response()->json([
-            'user' => $user,
-            'role' => $user->role,
+            'user'   => $user,
+            'role'   => $user->role,
             'tenant' => $user->tenant,
         ], 200);
     }
 
     /**
      * POST /api/auth/logout
-     * Auth::guard('web')->logout(). Invalida sessão. Retorna 204.
      */
     public function logout(Request $request): JsonResponse
     {
@@ -72,7 +103,6 @@ class AuthController extends Controller
 
     /**
      * GET /api/auth/me [auth:sanctum]
-     * Retorna auth()->user() com tenant carregado.
      */
     public function me(Request $request): JsonResponse
     {
@@ -80,15 +110,17 @@ class AuthController extends Controller
         $user->load('tenant');
 
         return response()->json([
-            'user' => $user,
-            'role' => $user->role,
+            'user'   => $user,
+            'role'   => $user->role,
             'tenant' => $user->tenant,
         ], 200);
     }
 
     /**
      * POST /api/auth/esqueci-senha
-     * Valida email. Password::sendResetLink(). Retorna 200 ou 422.
+     *
+     * Sempre retorna 200 independente de o email existir,
+     * evitando enumeração de usuários cadastrados.
      */
     public function esqueciSenha(Request $request): JsonResponse
     {
@@ -99,53 +131,55 @@ class AuthController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'message' => 'E-mail inválido',
-                'errors' => $validator->errors(),
+                'errors'  => $validator->errors(),
             ], 422);
         }
 
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
+        // Dispara em background — não revela se o email existe ou não
+        Password::sendResetLink([
+            'email' => strtolower(trim($request->email)),
+        ]);
 
-        if ($status === Password::RESET_LINK_SENT) {
-            return response()->json([
-                'message' => 'Link de recuperação enviado para o e-mail.',
-            ], 200);
-        }
+        Log::info('[Auth] Reset de senha solicitado', ['ip' => $request->ip()]);
 
         return response()->json([
-            'message' => 'Não foi possível enviar o link de recuperação.',
-        ], 422);
+            'message' => 'Se este e-mail estiver cadastrado, você receberá um link em breve.',
+        ], 200);
     }
 
     /**
      * POST /api/auth/resetar-senha
-     * Recebe token+email+password+password_confirmation. Password::reset(). 200 ou 422.
      */
     public function resetarSenha(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'token' => ['required', 'string'],
-            'email' => ['required', 'email'],
+            'token'    => ['required', 'string'],
+            'email'    => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'message' => 'Dados inválidos',
-                'errors' => $validator->errors(),
+                'errors'  => $validator->errors(),
             ], 422);
         }
 
         $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function ($user, $password) {
+            array_merge(
+                $request->only('email', 'password', 'password_confirmation', 'token'),
+                ['email' => strtolower(trim($request->email))],
+            ),
+            function (User $user, string $password) {
                 $user->forceFill([
                     'password' => Hash::make($password),
                 ])->save();
 
-                // Invalida todos os tokens de API
+                // Invalida todos os tokens de API e todas as sessões ativas
                 $user->tokens()->delete();
+                DB::table('sessions')->where('user_id', $user->id)->delete();
+
+                Log::info('[Auth] Senha redefinida com sucesso', ['user_id' => $user->id]);
             }
         );
 
@@ -155,14 +189,19 @@ class AuthController extends Controller
             ], 200);
         }
 
+        // Mensagem genérica — não revela se token ou email são inválidos
+        Log::warning('[Auth] Falha ao redefinir senha', [
+            'status' => $status,
+            'ip'     => $request->ip(),
+        ]);
+
         return response()->json([
-            'message' => 'Não foi possível redefinir a senha.',
+            'message' => 'Não foi possível redefinir a senha. Solicite um novo link.',
         ], 422);
     }
 
     /**
      * GET /api/auth/verificar-email/{id}/{hash}
-     * Verifica hash. Marca email_verified_at. Redireciona FRONTEND_URL/painel.
      */
     public function verificarEmail(Request $request): \Illuminate\Http\RedirectResponse
     {
@@ -188,94 +227,90 @@ class AuthController extends Controller
 
     /**
      * POST /api/auth/aceitar-convite
-     * Recebe token+name+password. Busca Invitation. Verifica expires_at e accepted_at null.
-     * Cria User com role e tenant_id da invitation. Marca accepted_at. Auth::login(). Retorna user+201.
      */
     public function aceitarConvite(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'token' => ['required', 'string', 'exists:invitations,token'],
-            'name' => ['required', 'string', 'max:255'],
+            'token'    => ['required', 'string', 'exists:invitations,token'],
+            'name'     => ['required', 'string', 'max:255'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'message' => 'Dados inválidos',
-                'errors' => $validator->errors(),
+                'errors'  => $validator->errors(),
             ], 422);
         }
 
         $invitation = Invitation::where('token', $request->token)->first();
 
         if (!$invitation) {
-            return response()->json([
-                'message' => 'Convite não encontrado.',
-            ], 404);
+            return response()->json(['message' => 'Convite não encontrado.'], 404);
         }
 
         if ($invitation->accepted_at !== null) {
-            return response()->json([
-                'message' => 'Convite já foi aceito.',
-            ], 422);
+            return response()->json(['message' => 'Convite já foi aceito.'], 422);
         }
 
         if ($invitation->expires_at && $invitation->expires_at->isPast()) {
-            return response()->json([
-                'message' => 'Convite expirado.',
-            ], 422);
+            return response()->json(['message' => 'Convite expirado.'], 422);
         }
 
-        // Cria o usuário
         $user = User::create([
-            'name' => $request->name,
-            'email' => $invitation->email,
-            'password' => Hash::make($request->password),
-            'role' => $invitation->role,
-            'tenant_id' => $invitation->tenant_id,
-            'email_verified_at' => now(), // Marca como verificado automaticamente
+            'name'               => $request->name,
+            'email'              => $invitation->email,
+            'password'           => Hash::make($request->password),
+            'role'               => $invitation->role,
+            'tenant_id'          => $invitation->tenant_id,
+            'email_verified_at'  => now(),
         ]);
 
-        // Marca o convite como aceito
-        $invitation->update([
-            'accepted_at' => now(),
-        ]);
+        $invitation->update(['accepted_at' => now()]);
 
-        // Faz login automático
         Auth::login($user);
         $request->session()->regenerate();
 
         $user->load('tenant');
 
+        Log::info('[Auth] Convite aceito', [
+            'user_id'   => $user->id,
+            'tenant_id' => $user->tenant_id,
+            'ip'        => $request->ip(),
+        ]);
+
         return response()->json([
-            'user' => $user,
-            'role' => $user->role,
+            'user'   => $user,
+            'role'   => $user->role,
             'tenant' => $user->tenant,
         ], 201);
     }
 
     /**
      * POST /api/auth/trocar-senha [auth:sanctum]
-     * Recebe senha_atual+nova_senha+confirmacao.
-     * Hash::check(). Atualiza password. tokens()->delete(). Regenera sessão. Retorna 200.
      */
     public function trocarSenha(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'senha_atual' => ['required', 'string'],
-            'nova_senha' => ['required', 'confirmed', PasswordRule::defaults()],
+            'nova_senha'  => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'message' => 'Dados inválidos',
-                'errors' => $validator->errors(),
+                'errors'  => $validator->errors(),
             ], 422);
         }
 
         $user = auth()->user();
 
         if (!Hash::check($request->senha_atual, $user->password)) {
+            Log::warning('[Auth] Tentativa de troca de senha com senha atual incorreta', [
+                'user_id' => $user->id,
+                'ip'      => $request->ip(),
+            ]);
+
             return response()->json([
                 'message' => 'Senha atual incorreta.',
             ], 422);
@@ -285,11 +320,13 @@ class AuthController extends Controller
             'password' => Hash::make($request->nova_senha),
         ]);
 
-        // Invalida todos os tokens de API
+        // Invalida todos os tokens e sessões de outros dispositivos;
+        // recria a sessão atual para manter o usuário logado neste device
         $user->tokens()->delete();
-
-        // Regenera a sessão
+        DB::table('sessions')->where('user_id', $user->id)->delete();
         $request->session()->regenerate();
+
+        Log::info('[Auth] Senha alterada com sucesso', ['user_id' => $user->id]);
 
         return response()->json([
             'message' => 'Senha alterada com sucesso.',
@@ -297,52 +334,85 @@ class AuthController extends Controller
     }
 
     /**
-     * POST /api/auth/cadastro
-     * Cadastro público para tenant_owner (criar tenant + usuário)
+     * POST /api/auth/logout-all [auth:sanctum]
+     * Invalida todos os tokens e sessões de todos os dispositivos.
      */
-    public function cadastro(Request $request): JsonResponse
+    public function logoutAllDevices(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', PasswordRule::defaults()],
-            'tenant_name' => ['required', 'string', 'max:255'],
+        $user = auth()->user();
+
+        $user->tokens()->delete();
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        Log::info('[Auth] Logout de todos os dispositivos', [
+            'user_id' => $user->id,
+            'ip'      => $request->ip(),
         ]);
 
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => 'Dados inválidos',
-                'errors' => $validator->errors(),
-            ], 422);
+        return response()->json(null, 204);
+    }
+
+    /**
+     * POST /api/auth/cadastro
+     * Cria tenant + subscription trial + usuário owner.
+     */
+    public function cadastro(CadastroRequest $request): JsonResponse
+    {
+        try {
+            $tenant = Tenant::create([
+                'name'      => $request->loja_nome,
+                'slug'      => $request->loja_slug,
+                'whatsapp'  => $request->whatsapp,
+                'instagram' => $request->instagram ?? '',
+                'active'    => true,
+            ]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Captura race condition em slug duplicado (violação unique)
+            if ($e->getCode() === '23000' || $e->getCode() === '23505') {
+                return response()->json([
+                    'message' => 'Dados inválidos',
+                    'errors'  => ['loja_slug' => ['Este endereço da loja já está em uso. Tente outro.']],
+                ], 422);
+            }
+            throw $e;
         }
 
-        // Cria o tenant
-        $tenant = \App\Models\Tenant::create([
-            'name' => $request->tenant_name,
-            'slug' => \Illuminate\Support\Str::slug($request->tenant_name),
-            'status' => 'active',
+        Subscription::create([
+            'tenant_id'  => $tenant->id,
+            'plan'       => 'basic',
+            'status'     => 'trial',
+            'expires_at' => now()->addDays(14),
         ]);
 
-        // Cria o usuário como tenant_owner
         $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => 'tenant_owner',
+            'name'      => $request->name,
+            'email'     => $request->email, // já normalizado pelo CadastroRequest
+            'password'  => Hash::make($request->password),
+            'role'      => 'tenant_owner',
             'tenant_id' => $tenant->id,
         ]);
 
         event(new Registered($user));
 
-        // Faz login automático
         Auth::login($user);
         $request->session()->regenerate();
 
         $user->load('tenant');
 
+        Log::info('[Auth] Novo cadastro', [
+            'user_id'   => $user->id,
+            'tenant_id' => $tenant->id,
+            'slug'      => $tenant->slug,
+            'ip'        => $request->ip(),
+        ]);
+
         return response()->json([
-            'user' => $user,
-            'role' => $user->role,
+            'user'   => $user,
+            'role'   => $user->role,
             'tenant' => $user->tenant,
         ], 201);
     }

@@ -44,4 +44,8 @@ return [
         'api_key' => env('OPENAI_API_KEY'),
     ],
 
+    'payment' => [
+        'provider' => env('PAYMENT_PROVIDER', 'mercadopago'),
+    ],
+
 ];
