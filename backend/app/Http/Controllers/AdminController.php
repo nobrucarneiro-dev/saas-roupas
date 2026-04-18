@@ -85,11 +85,18 @@ class AdminController extends Controller
 
     public function metricas(): JsonResponse
     {
+        $receitaTotal = Order::sum('total');
+
         return response()->json([
-            'total_tenants' => Tenant::count(),
-            'tenants_ativos' => Tenant::where('active', true)->count(),
-            'pedidos_hoje' => Order::whereDate('created_at', now()->toDateString())->count(),
-            'total_pedidos' => Order::count(),
+            'data' => [
+                'total_tenants' => Tenant::count(),
+                'tenants_ativos' => Tenant::where('active', true)->count(),
+                'total_usuarios' => User::whereIn('role', ['tenant_owner', 'tenant_member'])->count(),
+                'total_pedidos' => Order::count(),
+                'receita_plataforma' => (float) $receitaTotal,
+            ],
+            'message' => 'Métricas carregadas com sucesso.',
+            'status' => 200,
         ]);
     }
 
