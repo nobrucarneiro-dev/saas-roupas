@@ -110,6 +110,11 @@ Route::prefix('painel')->name('painel.')->middleware(['auth:sanctum', 'role:tena
         Route::delete('/equipe/{id}', [EquipeController::class, 'destroy'])->name('equipe.destroy');
 
         Route::post('/conteudo/gerar', [AIConteudoController::class, 'store'])->name('conteudo.gerar');
+        
+        // Moderação de reviews
+        Route::get('/reviews', [\App\Http\Controllers\Painel\ReviewModerationController::class, 'index'])->name('reviews.index');
+        Route::put('/reviews/{id}/aprovar', [\App\Http\Controllers\Painel\ReviewModerationController::class, 'approve'])->name('reviews.approve');
+        Route::delete('/reviews/{id}', [\App\Http\Controllers\Painel\ReviewModerationController::class, 'destroy'])->name('reviews.destroy');
     });
 });
 
@@ -133,6 +138,47 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'role:super_
 // Webhook público — sem autenticação
 Route::post('/webhook/mercadopago', [\App\Http\Controllers\WebhookController::class, 'mercadopago']);
 Route::post('/webhook/mercadopago/subscription', [\App\Http\Controllers\WebhookController::class, 'subscription']);
+
+/*
+|--------------------------------------------------------------------------
+| Cliente Final — Autenticação e Área do Cliente (Plano Plus)
+|--------------------------------------------------------------------------
+*/
+// Autenticação do cliente final (sem auth)
+Route::prefix('{slug}/auth')->name('customer.auth.')->middleware('throttle:60,1')->group(function () {
+    Route::post('/registro', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'registro'])->name('registro');
+    Route::post('/login', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'login'])->name('login');
+    Route::post('/esqueci-senha', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'esqueciSenha'])->name('esqueci-senha');
+    Route::post('/resetar-senha', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'resetarSenha'])->name('resetar-senha');
+});
+
+// Área autenticada do cliente final
+Route::prefix('{slug}')->middleware(['auth:sanctum'])->group(function () {
+    Route::get('/auth/me', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'me'])->name('customer.auth.me');
+    Route::post('/auth/logout', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'logout'])->name('customer.auth.logout');
+    
+    // Endereços
+    Route::prefix('minha-conta')->name('customer.')->group(function () {
+        Route::get('/enderecos', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'index'])->name('enderecos.index');
+        Route::post('/enderecos', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'store'])->name('enderecos.store');
+        Route::put('/enderecos/{id}', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'update'])->name('enderecos.update');
+        Route::delete('/enderecos/{id}', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'destroy'])->name('enderecos.destroy');
+        
+        // Pedidos
+        Route::get('/pedidos', [\App\Http\Controllers\CustomerArea\CustomerOrderController::class, 'index'])->name('pedidos.index');
+        Route::get('/pedidos/{id}', [\App\Http\Controllers\CustomerArea\CustomerOrderController::class, 'show'])->name('pedidos.show');
+    });
+    
+    // Reviews (criar)
+    Route::post('/reviews', [\App\Http\Controllers\Publico\ReviewController::class, 'store'])->name('customer.reviews.store');
+});
+
+// Reviews públicos (listar)
+Route::get('/{slug}/reviews', [\App\Http\Controllers\Publico\ReviewController::class, 'index'])->name('publico.reviews.index');
+Route::get('/{slug}/produtos/{produtoSlug}/reviews', [\App\Http\Controllers\Publico\ReviewController::class, 'byProduct'])->name('publico.reviews.byProduct');
+
+// Consulta CEP (público)
+Route::get('/{slug}/cep/{cep}', [\App\Http\Controllers\Publico\CepController::class, 'show'])->name('publico.cep.show');
 
 /*
 |--------------------------------------------------------------------------

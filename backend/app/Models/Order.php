@@ -17,6 +17,7 @@ class Order extends Model
 
     protected $fillable = [
         'tenant_id',
+        'customer_id',
         'customer_name',
         'customer_phone',
         'status',
@@ -34,6 +35,11 @@ class Order extends Model
     public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function customer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     public function payments(): \Illuminate\Database\Eloquent\Relations\HasMany

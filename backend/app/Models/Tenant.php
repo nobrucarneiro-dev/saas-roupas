@@ -21,6 +21,7 @@ class Tenant extends Model
         'instagram',
         'logo',
         'active',
+        'plan',
     ];
 
     protected function casts(): array
@@ -29,6 +30,26 @@ class Tenant extends Model
             'active'     => 'boolean',
             'created_at' => 'datetime',
         ];
+    }
+
+    public function customers(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Customer::class);
+    }
+
+    public function reviews(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function isPlanPlus(): bool
+    {
+        return $this->plan === 'plus';
+    }
+
+    public function isPlanBasic(): bool
+    {
+        return $this->plan === 'basic';
     }
 
     public function users(): \Illuminate\Database\Eloquent\Relations\HasMany
@@ -57,7 +78,7 @@ class Tenant extends Model
                     ->orderByDesc('created_at')
                     ->limit(1);
     }
-    
+
     public function subscriptions(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Subscription::class);

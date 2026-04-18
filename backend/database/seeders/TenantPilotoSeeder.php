@@ -12,21 +12,24 @@ class TenantPilotoSeeder extends Seeder
 {
     public function run(): void
     {
+        // Tenant piloto: Loja Oliveira (plano plus)
         $tenant = Tenant::firstOrCreate(
-            ['slug' => 'lojadopai'],
+            ['slug' => 'oliveira'],
             [
-                'name'      => 'Loja do Pai',
-                'whatsapp'  => '5511999999999',
-                'instagram' => '@lojadopai',
+                'name'      => 'Loja Oliveira',
+                'whatsapp'  => '5511987654321',
+                'instagram' => '@lojaoliveiraoficial',
                 'active'    => true,
+                'plan'      => 'plus', // Plano completo para tenant piloto
             ]
         );
 
-        User::firstOrCreate(
-            ['email' => 'dono@lojadopai.com'],
+        // Owner do tenant
+        $owner = User::firstOrCreate(
+            ['email' => 'dono@lojaoliveiraoficial.com.br'],
             [
-                'name'              => 'Dono da Loja',
-                'password'          => Hash::make('Dono@12345'),
+                'name'              => 'Dono Oliveira',
+                'password'          => Hash::make('Oliveira@123'), // TROCAR EM PRODUÇÃO
                 'role'              => 'tenant_owner',
                 'tenant_id'         => $tenant->id,
                 'active'            => true,
@@ -34,13 +37,19 @@ class TenantPilotoSeeder extends Seeder
             ]
         );
 
+        // Subscription ativa (plano plus)
         Subscription::firstOrCreate(
             ['tenant_id' => $tenant->id],
             [
-                'plan'       => 'basic',
-                'status'     => 'trial',
-                'expires_at' => now()->addDays(30),
+                'plan'       => 'plus',
+                'status'     => 'active',
+                'expires_at' => now()->addYear(), // 1 ano de validade
             ]
         );
+        
+        $this->command->info('✅ Tenant Oliveira criado: oliveira');
+        $this->command->info('   URL: https://feirafy.com.br/oliveira');
+        $this->command->info('   Login: dono@lojaoliveiraoficial.com.br');
+        $this->command->info('   Plano: Plus');
     }
 }
