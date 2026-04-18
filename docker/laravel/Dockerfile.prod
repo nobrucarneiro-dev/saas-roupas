@@ -63,10 +63,7 @@ RUN composer install \
 COPY backend .
 
 # Otimizar autoloader e cache
-RUN composer dump-autoload --optimize --classmap-authoritative \
-    && php artisan config:cache \
-    && php artisan route:cache \
-    && php artisan view:cache
+RUN composer dump-autoload --optimize --classmap-authoritative
 
 # Stage final
 FROM base AS final
