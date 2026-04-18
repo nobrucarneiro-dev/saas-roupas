@@ -12,11 +12,6 @@ use Illuminate\Support\Facades\DB;
 
 class AdminController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware(['auth:sanctum', 'role:super_admin']);
-    }
-
     public function index(): JsonResponse
     {
         $tenants = Tenant::with('subscription')->paginate(20);
