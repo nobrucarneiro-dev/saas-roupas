@@ -53,7 +53,7 @@ class Tenant extends Model
 
     public function subscription(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
-        return $this->hasOne(Subscription::class)->latestOfMany();
+        return $this->hasOne(Subscription::class)->latestOfMany('created_at');
     }
 
     public function subscriptions(): \Illuminate\Database\Eloquent\Relations\HasMany
