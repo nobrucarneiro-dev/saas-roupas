@@ -12,10 +12,12 @@ class SendVerificationEmailJob implements ShouldQueue
 {
     use Queueable;
 
-    public string $queue = 'emails';
     public int $tries = 3;
 
-    public function __construct(public readonly User $user) {}
+    public function __construct(public readonly User $user) 
+    {
+        $this->onQueue('emails'); 
+    }
 
     public function backoff(): array
     {
