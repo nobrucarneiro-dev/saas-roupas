@@ -39,6 +39,7 @@ export interface Tenant {
   instagram: string;
   active: boolean;
   created_at: string;
+  subscription?: Subscription;
 }
 
 export interface Subscription {
@@ -102,6 +103,28 @@ export interface ProductEvent {
   product_id: string;
   action: ProductEventAction;
   created_at: string;
+}
+
+export interface Customer {
+  id: string;
+  tenant_id: string;
+  name: string;
+  email: string;
+  phone: string;
+  created_at: string;
+}
+
+export interface Review {
+  id: string;
+  tenant_id: string;
+  customer_id: string;
+  product_id: string | null;
+  rating: number;
+  comment: string | null;
+  approved: boolean;
+  created_at: string;
+  customer?: Pick<Customer, 'id' | 'name'>;
+  product?: Pick<Product, 'id' | 'name'>;
 }
 
 // ─── Respostas da API ─────────────────────────────────────────────────────────
@@ -217,6 +240,12 @@ export interface PedidoPublicoForm {
 export interface EventoPublicoForm {
   product_id: string;
   action: ProductEventAction;
+}
+
+export interface ReviewForm {
+  product_id?: string;
+  rating: number;
+  comment?: string;
 }
 
 // ─── Analytics e métricas ─────────────────────────────────────────────────────

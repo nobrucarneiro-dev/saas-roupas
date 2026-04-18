@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { Tenant } from '@/types';
 import { getInfoLoja } from '@/services/lojaPublica';
 import CartFloat from '@/components/loja/CartFloat';
+import { SecurityBadge } from '@/components/loja/SecurityBadge';
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
 
@@ -53,8 +54,11 @@ export default function LojaPublicaLayout({ children }: { children: React.ReactN
 
       {/* Footer */}
       <footer className="bg-white border-t border-gray-200 py-8 mt-auto">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center">
-          <p className="text-sm text-gray-400">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
+          {/* Badge de segurança */}
+          <SecurityBadge />
+          
+          <p className="text-sm text-gray-400 text-center">
             Loja criada com{' '}
             <span className="text-gray-600 font-medium">SaaS Brás</span>
           </p>

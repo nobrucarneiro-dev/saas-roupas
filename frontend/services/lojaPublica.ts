@@ -1,5 +1,5 @@
 import api from './api';
-import type { Tenant, Product, ApiResponse, PaginatedResponse, EventoPublicoForm } from '@/types';
+import type { Tenant, Product, ApiResponse, PaginatedResponse, EventoPublicoForm, Review, ReviewForm } from '@/types';
 
 export async function getInfoLoja(slug: string): Promise<Tenant> {
   const response = await api.get<ApiResponse<Tenant>>(`/api/${slug}`);
@@ -44,5 +44,29 @@ export async function registrarPedidoPublico(
   },
 ): Promise<{ id: string }> {
   const response = await api.post<ApiResponse<{ id: string }>>(`/api/${slug}/pedidos`, dados);
+  return response.data.data;
+}
+
+export interface ListarReviewsParams {
+  page?: number;
+  per_page?: number;
+}
+
+export async function listarReviews(
+  slug: string,
+  params: ListarReviewsParams = {},
+): Promise<PaginatedResponse<Review>> {
+  const { page = 1, per_page = 20 } = params;
+  const response = await api.get<PaginatedResponse<Review>>(`/api/${slug}/reviews`, {
+    params: { page, per_page },
+  });
+  return response.data;
+}
+
+export async function criarReview(
+  slug: string,
+  payload: ReviewForm,
+): Promise<Review> {
+  const response = await api.post<ApiResponse<Review>>(`/api/${slug}/reviews`, payload);
   return response.data.data;
 }

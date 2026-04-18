@@ -5,6 +5,8 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import type { Tenant, Product } from '@/types';
 import { getInfoLoja, listarProdutosPublicos } from '@/services/lojaPublica';
+import { ReviewSection } from '@/components/loja/ReviewSection';
+import { ModalAvaliacao } from '@/components/loja/ModalAvaliacao';
 
 // ─── Formatadores ─────────────────────────────────────────────────────────────
 
@@ -139,6 +141,8 @@ export default function LojaPublicaPage() {
   const [produtos, setProdutos] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [modalAvaliacaoAberto, setModalAvaliacaoAberto] = useState(false);
+  const [refreshReviews, setRefreshReviews] = useState(0);
 
   useEffect(() => {
     if (!slug) return;
@@ -279,6 +283,24 @@ export default function LojaPublicaPage() {
           </div>
         )}
       </section>
+
+      {/* Seção de reviews */}
+      <ReviewSection 
+        slug={slug} 
+        tenant={loja}
+        onAvaliarClick={() => setModalAvaliacaoAberto(true)}
+      />
+
+      {/* Modal de avaliação */}
+      {modalAvaliacaoAberto && (
+        <ModalAvaliacao
+          slug={slug}
+          onClose={() => setModalAvaliacaoAberto(false)}
+          onSuccess={() => {
+            setRefreshReviews((prev) => prev + 1);
+          }}
+        />
+      )}
     </div>
   );
 }
