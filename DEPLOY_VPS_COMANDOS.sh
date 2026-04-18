@@ -15,10 +15,15 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m' # No Color
 
-# Diretório do projeto na VPS
-PROJECT_DIR="/root/saas-bras"
-
-cd $PROJECT_DIR
+# Diretório do projeto na VPS (ajuste conforme necessário)
+# Use o diretório atual se já estiver nele
+if [ -f "docker-compose.prod.yml" ]; then
+    PROJECT_DIR=$(pwd)
+    echo "✅ Usando diretório atual: $PROJECT_DIR"
+else
+    PROJECT_DIR="/home/deploy/saas-bras-dev"
+    cd $PROJECT_DIR
+fi
 
 echo -e "${YELLOW}📥 PASSO 1: Git Pull${NC}"
 git pull origin main
