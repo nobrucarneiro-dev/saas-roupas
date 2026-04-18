@@ -8,7 +8,7 @@ use App\Models\Invitation;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
+use App\Jobs\SendVerificationEmailJob;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -407,7 +407,14 @@ class AuthController extends Controller
             'active'    => true,
         ]);
 
-        event(new Registered($user));
+        try {
+            dispatch(new SendVerificationEmailJob($user));
+        } catch (\Throwable $e) {
+            Log::warning('[Auth] Falha ao enfileirar e-mail de verificação', [
+                'user_id' => $user->id,
+                'error'   => $e->getMessage(),
+            ]);
+        }
 
         Auth::login($user);
         if ($request->hasSession()) {

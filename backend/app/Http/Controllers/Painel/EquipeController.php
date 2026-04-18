@@ -68,13 +68,14 @@ class EquipeController extends Controller
         $inviteUrl = config('app.frontend_url') . '/convite?token=' . $invitation->token;
 
         try {
-            Mail::to($invitation->email)->send(
+            Mail::to($invitation->email)->queue(
                 new \App\Mail\ConviteColaboradorMail($invitation, $tenant, $inviteUrl)
             );
-        } catch (\Throwable) {
-            Log::warning('Falha ao enviar e-mail de convite de equipe', [
+        } catch (\Throwable $e) {
+            Log::warning('[Mail] Falha ao enfileirar e-mail de convite de equipe', [
                 'invitation_id' => $invitation->id,
                 'email'         => $invitation->email,
+                'error'         => $e->getMessage(),
             ]);
         }
 

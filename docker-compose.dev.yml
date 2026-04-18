@@ -17,7 +17,7 @@ services:
     build:
       context: .
       dockerfile: docker/laravel/Dockerfile.dev
-    command: php artisan queue:work --sleep=3 --tries=3
+    command: php artisan queue:work --queue=emails,payments,default --sleep=3 --tries=5 --max-time=3600
     volumes:
       - ./backend:/var/www
     env_file:
@@ -57,11 +57,9 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   redis:
-    image: redis:7
+    image: redis:7-alpine
     ports:
       - "6379:6379"
-    env_file:
-      - .env
     volumes:
       - redis_data:/data
 

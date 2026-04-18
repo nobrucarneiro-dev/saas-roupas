@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\NotificarPagamento;
+use App\Jobs\ProcessMercadoPagoSubscriptionJob;
+use App\Jobs\ProcessMercadoPagoWebhookJob;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -37,7 +39,15 @@ class WebhookController extends Controller
             $paymentId = $payload['data']['id'] ?? null;
 
             if ($paymentId) {
-                $this->processarPagamento($paymentId);
+                try {
+                    dispatch(new ProcessMercadoPagoWebhookJob($paymentId));
+                } catch (\Throwable $e) {
+                    Log::error('Webhook MP: falha ao enfileirar job — processando de forma síncrona', [
+                        'payment_id' => $paymentId,
+                        'error'      => $e->getMessage(),
+                    ]);
+                    $this->processarPagamento($paymentId);
+                }
             }
         }
 
@@ -148,7 +158,15 @@ class WebhookController extends Controller
             $preapprovalId = $payload['data']['id'] ?? null;
 
             if ($preapprovalId) {
-                $this->processarAssinatura($preapprovalId);
+                try {
+                    dispatch(new ProcessMercadoPagoSubscriptionJob($preapprovalId));
+                } catch (\Throwable $e) {
+                    Log::error('Webhook MP Subscription: falha ao enfileirar job — processando de forma síncrona', [
+                        'preapproval_id' => $preapprovalId,
+                        'error'          => $e->getMessage(),
+                    ]);
+                    $this->processarAssinatura($preapprovalId);
+                }
             }
         }
 

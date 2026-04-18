@@ -72,4 +72,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return in_array($this->role, $roles);
     }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new \App\Notifications\VerifyEmailQueued());
+    }
 }

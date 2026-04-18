@@ -9,6 +9,7 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -28,6 +29,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Horizon dashboard — only accessible in non-production environments
+        Gate::define('viewHorizon', function ($user = null) {
+            return ! app()->isProduction();
+        });
+
         // Rate limiter composto para login: por IP + por email
         // Impede credential stuffing e brute-force mesmo com IPs rotativos
         RateLimiter::for('auth.login', function (Request $request) {

@@ -67,14 +67,15 @@ class TenantController extends Controller
         $inviteUrl = config('app.frontend_url') . '/convite?token=' . $invitation->token;
 
         try {
-            Mail::to($invitation->email)->send(
+            Mail::to($invitation->email)->queue(
                 new ConviteColaboradorMail($invitation, $tenant, $inviteUrl)
             );
-        } catch (\Throwable) {
-            Log::warning('Falha ao enviar e-mail de convite ao criar tenant', [
+        } catch (\Throwable $e) {
+            Log::warning('[Mail] Falha ao enfileirar e-mail de convite ao criar tenant', [
                 'tenant_id'     => $tenant->id,
                 'invitation_id' => $invitation->id,
                 'email'         => $invitation->email,
+                'error'         => $e->getMessage(),
             ]);
         }
 

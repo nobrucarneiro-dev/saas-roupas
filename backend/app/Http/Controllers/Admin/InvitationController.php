@@ -49,14 +49,14 @@ class InvitationController extends Controller
 
         // Envio de e-mail — falha silenciosamente se mail não estiver configurado
         try {
-            \Illuminate\Support\Facades\Mail::to($invitation->email)->send(
+            \Illuminate\Support\Facades\Mail::to($invitation->email)->queue(
                 new \App\Mail\ConviteColaboradorMail($invitation, $tenant, $inviteUrl)
             );
-        } catch (\Throwable) {
-            // Log da falha sem interromper a criação do convite
-            \Illuminate\Support\Facades\Log::warning('Falha ao enviar e-mail de convite', [
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('[Mail] Falha ao enfileirar e-mail de convite', [
                 'invitation_id' => $invitation->id,
                 'email'         => $invitation->email,
+                'error'         => $e->getMessage(),
             ]);
         }
 
