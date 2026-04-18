@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\InvitationController as AdminInvitationController
 use App\Http\Controllers\Admin\TenantController as AdminTenantController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\LojaPublicaController;
 use App\Http\Controllers\Painel\AIConteudoController;
@@ -179,6 +180,11 @@ Route::get('/{slug}/produtos/{produtoSlug}/reviews', [\App\Http\Controllers\Publ
 
 // Consulta CEP (público)
 Route::get('/{slug}/cep/{cep}', [\App\Http\Controllers\Publico\CepController::class, 'show'])->name('publico.cep.show');
+
+// Checkout Mercado Pago (requer autenticação customer, plano plus)
+Route::post('/{slug}/checkout/criar-preferencia', [CheckoutController::class, 'criarPreferencia'])
+    ->middleware(['auth:sanctum'])
+    ->name('publico.checkout.criar-preferencia');
 
 /*
 |--------------------------------------------------------------------------

@@ -5,14 +5,7 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { Product } from '@/types';
 import { getInfoLoja, listarProdutosPublicos } from '@/services/lojaPublica';
-// ─── Formatadores ─────────────────────────────────────────────────────────────
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value);
-}
+import { formatBRL } from '@/lib/formatters';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -112,7 +105,7 @@ function ProductCard({ produto, lojaSlug }: { produto: Product; lojaSlug: string
       </div>
       <div className="p-4">
         <p className="text-sm font-medium text-gray-900 leading-snug line-clamp-2">{produto.name}</p>
-        <p className="mt-1.5 text-base font-bold text-indigo-600">{formatCurrency(produto.price)}</p>
+        <p className="mt-1.5 text-base font-bold text-indigo-600">{formatBRL(produto.price)}</p>
         <span className="mt-3 flex items-center justify-center w-full py-2 rounded-xl bg-indigo-600 group-hover:bg-indigo-700 text-white text-xs font-semibold transition-colors">
           Ver produto
         </span>

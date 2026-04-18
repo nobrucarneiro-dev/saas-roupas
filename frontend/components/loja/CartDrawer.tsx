@@ -6,15 +6,7 @@ import { useCarrinho, CarrinhoItem } from '@/hooks/useCarrinho';
 import { registrarPedidoPublico } from '@/services/lojaPublica';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import type { Tenant } from '@/types';
-
-// ─── Formatadores ─────────────────────────────────────────────────────────────
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value);
-}
+import { formatBRL, toFloat } from '@/lib/formatters';
 
 // ─── Gerador de mensagem WhatsApp com todos os itens ──────────────────────────
 
@@ -25,13 +17,13 @@ function gerarMensagemCarrinho(items: CarrinhoItem[], lojaSlug: string): string 
     linhas.push(`*${i + 1}. ${item.product_name}*`);
     if (item.size) linhas.push(`   Tamanho: ${item.size}`);
     linhas.push(`   Qtd: ${item.quantity}`);
-    linhas.push(`   Preço unitário: ${formatCurrency(item.product_price)}`);
-    linhas.push(`   Subtotal: ${formatCurrency(item.product_price * item.quantity)}`);
+    linhas.push(`   Preço unitário: ${formatBRL(item.product_price)}`);
+    linhas.push(`   Subtotal: ${formatBRL(toFloat(item.product_price) * item.quantity)}`);
     linhas.push('');
   });
 
-  const total = items.reduce((acc, i) => acc + i.product_price * i.quantity, 0);
-  linhas.push(`*Total do pedido: ${formatCurrency(total)}*`);
+  const total = items.reduce((acc, i) => acc + toFloat(i.product_price) * i.quantity, 0);
+  linhas.push(`*Total do pedido: ${formatBRL(total)}*`);
   linhas.push('');
 
   if (typeof window !== 'undefined') {
@@ -143,11 +135,11 @@ function ItemCarrinho({
           <span>Qtd: {item.quantity}</span>
         </div>
         <p className="mt-1.5 text-sm font-bold text-indigo-600">
-          {formatCurrency(item.product_price * item.quantity)}
+          {formatBRL(toFloat(item.product_price) * item.quantity)}
         </p>
         {item.quantity > 1 && (
           <p className="text-[11px] text-gray-400">
-            {formatCurrency(item.product_price)} × {item.quantity}
+            {formatBRL(item.product_price)} × {item.quantity}
           </p>
         )}
       </div>
@@ -335,7 +327,7 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-600 font-medium">Total</span>
               <span className="text-xl font-extrabold text-gray-900">
-                {formatCurrency(totalValor)}
+                {formatBRL(totalValor)}
               </span>
             </div>
 

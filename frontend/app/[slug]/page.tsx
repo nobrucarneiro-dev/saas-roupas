@@ -7,15 +7,7 @@ import type { Tenant, Product } from '@/types';
 import { getInfoLoja, listarProdutosPublicos } from '@/services/lojaPublica';
 import { ReviewSection } from '@/components/loja/ReviewSection';
 import { ModalAvaliacao } from '@/components/loja/ModalAvaliacao';
-
-// ─── Formatadores ─────────────────────────────────────────────────────────────
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value);
-}
+import { formatBRL } from '@/lib/formatters';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -105,7 +97,7 @@ function ProductCard({
 
       <div className="p-4">
         <p className="text-sm font-medium text-gray-900 truncate leading-snug">{produto.name}</p>
-        <p className="mt-1 text-base font-bold text-indigo-600">{formatCurrency(produto.price)}</p>
+        <p className="mt-1 text-base font-bold text-indigo-600">{formatBRL(produto.price)}</p>
         {semEstoque && (
           <span className="mt-2 inline-block text-xs text-red-500 font-medium">Sem estoque</span>
         )}

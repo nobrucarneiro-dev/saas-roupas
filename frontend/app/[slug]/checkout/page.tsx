@@ -7,20 +7,7 @@ import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import { criarPreferenciaMercadoPago, buscarCep, type Endereco } from '@/services/checkout';
 import type { Tenant } from '@/types';
 import { getInfoLoja } from '@/services/lojaPublica';
-
-// ─── Formatadores ─────────────────────────────────────────────────────────────
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value);
-}
-
-function formatarCep(value: string): string {
-  const apenas_numeros = value.replace(/\D/g, '');
-  return apenas_numeros.replace(/^(\d{5})(\d{3})$/, '$1-$2');
-}
+import { formatBRL, toFloat, formatCEP } from '@/lib/formatters';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -144,7 +131,7 @@ export default function CheckoutPage() {
         items: items.map((item) => ({
           product_id: item.product_id,
           product_name: item.product_name,
-          price: parseFloat(String(item.product_price)),
+          price: toFloat(item.product_price),
           quantity: item.quantity,
         })),
         customer_name: customer?.name,
@@ -230,7 +217,7 @@ export default function CheckoutPage() {
                     type="text"
                     value={cep}
                     onChange={(e) => {
-                      setCep(formatarCep(e.target.value));
+                      setCep(formatCEP(e.target.value));
                       setErroCep('');
                     }}
                     maxLength={9}
@@ -360,7 +347,7 @@ export default function CheckoutPage() {
                     </div>
                   </div>
                   <p className="font-semibold text-gray-900 ml-3">
-                    {formatCurrency(parseFloat(String(item.product_price)) * item.quantity)}
+                    {formatBRL(toFloat(item.product_price) * item.quantity)}
                   </p>
                 </li>
               ))}
@@ -370,7 +357,7 @@ export default function CheckoutPage() {
             <div className="border-t border-gray-200 pt-4 mb-6">
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium text-gray-600">Total</span>
-                <span className="text-2xl font-bold text-gray-900">{formatCurrency(totalValor)}</span>
+                <span className="text-2xl font-bold text-gray-900">{formatBRL(totalValor)}</span>
               </div>
             </div>
 

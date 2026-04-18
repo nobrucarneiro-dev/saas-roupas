@@ -6,15 +6,7 @@ import Link from 'next/link';
 import type { Product, Tenant } from '@/types';
 import { getInfoLoja, getProdutoPublico, registrarEventoPublico } from '@/services/lojaPublica';
 import { useCarrinho } from '@/hooks/useCarrinho';
-
-// ─── Formatadores ─────────────────────────────────────────────────────────────
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value);
-}
+import { formatBRL, toFloat } from '@/lib/formatters';
 
 // ─── Gerador de link WhatsApp ──────────────────────────────────────────────────
 
@@ -29,12 +21,12 @@ function gerarLinkWhatsApp(
     'Olá! Tenho interesse no produto:',
     '',
     `*${produto.name}*`,
-    `Preço: ${formatCurrency(produto.price)}`,
+    `Preço: ${formatBRL(produto.price)}`,
   ];
 
   if (tamanho) linhas.push(`Tamanho: *${tamanho}*`);
   linhas.push(`Quantidade: *${quantidade}*`);
-  linhas.push(`Total: *${formatCurrency(produto.price * quantidade)}*`);
+  linhas.push(`Total: *${formatBRL(toFloat(produto.price) * quantidade)}*`);
   linhas.push('');
   linhas.push(urlProduto);
   linhas.push('');
@@ -587,11 +579,11 @@ export default function ProdutoPublicoPage() {
                 </h1>
                 <div className="mt-4 flex items-end gap-3 flex-wrap">
                   <span className="text-4xl font-black text-indigo-600">
-                    {formatCurrency(produto.price)}
+                    {formatBRL(produto.price)}
                   </span>
                   {quantidade > 1 && (
                     <span className="text-base text-gray-400 font-medium mb-1">
-                      Total: {formatCurrency(produto.price * quantidade)}
+                      Total: {formatBRL(toFloat(produto.price) * quantidade)}
                     </span>
                   )}
                 </div>

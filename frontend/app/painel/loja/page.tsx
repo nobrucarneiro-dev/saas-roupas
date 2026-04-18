@@ -222,7 +222,7 @@ export default function LojaPage() {
     }
   }
 
-  const publicUrl = loja ? `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://seudominio.com'}/${loja.slug}` : '';
+  const publicUrl = loja ? `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://feirafy.com.br'}/${loja.slug}` : '';
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -413,11 +413,13 @@ export default function LojaPage() {
       {!loading && loja && (
         <p className="text-xs text-gray-400 text-center">
           Loja criada em{' '}
-          {new Intl.DateTimeFormat('pt-BR', {
-            day: '2-digit',
-            month: 'long',
-            year: 'numeric',
-          }).format(new Date(loja.created_at))}
+          {loja.created_at && new Date(loja.created_at).getTime() > 0
+            ? new Intl.DateTimeFormat('pt-BR', {
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric',
+              }).format(new Date(loja.created_at))
+            : 'Data não disponível'}
         </p>
       )}
     </div>
