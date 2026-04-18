@@ -93,7 +93,8 @@ return new class extends Migration
             $table->uuid('tenant_id');
             $table->string('name');
             $table->string('email');
-            $table->string('phone');
+            $table->string('phone')->nullable();
+            $table->string('cpf', 14)->nullable();
             $table->string('password');
             $table->timestamp('email_verified_at')->nullable();
             $table->boolean('active')->default(true);
@@ -178,6 +179,7 @@ class Customer extends Authenticatable
         'name',
         'email',
         'phone',
+        'cpf',
         'password',
         'active',
     ];
@@ -305,7 +307,8 @@ class CustomerAuthController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
-            'phone' => 'required|string|max:20',
+            'phone' => 'nullable|string|max:20',
+            'cpf' => 'nullable|string|size:14',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
@@ -324,7 +327,8 @@ class CustomerAuthController extends Controller
             'tenant_id' => $tenant->id,
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'phone' => $validated['phone'],
+            'phone' => $validated['phone'] ?? null,
+            'cpf' => $validated['cpf'] ?? null,
             'password' => Hash::make($validated['password']),
         ]);
 
