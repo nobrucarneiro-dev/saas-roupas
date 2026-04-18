@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useCarrinho } from '@/hooks/useCarrinho';
 import CartDrawer from './CartDrawer';
+import type { Tenant } from '@/types';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -29,12 +30,12 @@ function IconCart({ className }: { className?: string }) {
 
 interface CartFloatProps {
   lojaSlug: string;
-  whatsapp?: string;
+  tenant: Tenant | null;
 }
 
 // ─── Componente ───────────────────────────────────────────────────────────────
 
-export default function CartFloat({ lojaSlug, whatsapp }: CartFloatProps) {
+export default function CartFloat({ lojaSlug, tenant }: CartFloatProps) {
   const { totalItens } = useCarrinho(lojaSlug);
   const [drawerAberto, setDrawerAberto] = useState(false);
 
@@ -60,7 +61,7 @@ export default function CartFloat({ lojaSlug, whatsapp }: CartFloatProps) {
       {/* Drawer lateral */}
       <CartDrawer
         lojaSlug={lojaSlug}
-        whatsapp={whatsapp}
+        tenant={tenant}
         isOpen={drawerAberto}
         onClose={() => setDrawerAberto(false)}
       />

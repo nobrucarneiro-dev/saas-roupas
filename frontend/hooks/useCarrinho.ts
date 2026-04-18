@@ -12,6 +12,12 @@ export interface CarrinhoItem {
   quantity: number;
 }
 
+// Função auxiliar para garantir que price seja sempre number
+function parsePrice(value: any): number {
+  const parsed = parseFloat(String(value));
+  return isNaN(parsed) ? 0 : parsed;
+}
+
 function chaveStorage(lojaSlug: string): string {
   return `carrinho_${lojaSlug}`;
 }
@@ -47,14 +53,20 @@ export function useCarrinho(lojaSlug: string) {
         const chave = (item: CarrinhoItem) =>
           `${item.product_id}__${item.size ?? ''}`;
 
-        const existente = prev.find((i) => chave(i) === chave(novoItem));
+        // Garantir que o preço seja sempre um número válido
+        const itemComPrecoValido = {
+          ...novoItem,
+          product_price: parsePrice(novoItem.product_price),
+        };
+
+        const existente = prev.find((i) => chave(i) === chave(itemComPrecoValido));
         const atualizado = existente
           ? prev.map((i) =>
-              chave(i) === chave(novoItem)
-                ? { ...i, quantity: i.quantity + novoItem.quantity }
+              chave(i) === chave(itemComPrecoValido)
+                ? { ...i, quantity: i.quantity + itemComPrecoValido.quantity }
                 : i,
             )
-          : [...prev, novoItem];
+          : [...prev, itemComPrecoValido];
 
         salvarCarrinho(lojaSlug, atualizado);
         return atualizado;
@@ -82,7 +94,10 @@ export function useCarrinho(lojaSlug: string) {
   }, [lojaSlug]);
 
   const totalItens = items.reduce((acc, i) => acc + i.quantity, 0);
-  const totalValor = items.reduce((acc, i) => acc + i.product_price * i.quantity, 0);
+  const totalValor = items.reduce((acc, i) => {
+    const preco = parsePrice(i.product_price);
+    return acc + (preco * i.quantity);
+  }, 0);
 
   return { items, totalItens, totalValor, adicionarItem, removerItem, limparCarrinho };
 }

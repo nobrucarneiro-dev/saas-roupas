@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useCarrinho, CarrinhoItem } from '@/hooks/useCarrinho';
 import { registrarPedidoPublico } from '@/services/lojaPublica';
+import { useCustomerAuth } from '@/hooks/useCustomerAuth';
+import type { Tenant } from '@/types';
 
 // ─── Formatadores ─────────────────────────────────────────────────────────────
 
@@ -161,21 +164,52 @@ function ItemCarrinho({
   );
 }
 
+// ─── Botão Checkout PLUS ──────────────────────────────────────────────────────
+
+function BotaoCheckoutPlus({ lojaSlug, disabled }: { lojaSlug: string; disabled: boolean }) {
+  const router = useRouter();
+  const { isLoggedIn, loading } = useCustomerAuth(lojaSlug);
+
+  const handleCheckout = () => {
+    if (!isLoggedIn) {
+      router.push(`/${lojaSlug}/entrar?redirect=checkout`);
+      return;
+    }
+    router.push(`/${lojaSlug}/checkout`);
+  };
+
+  return (
+    <button
+      onClick={handleCheckout}
+      disabled={disabled || loading}
+      className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-blue-600 hover:bg-blue-700 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+      </svg>
+      {loading ? 'Carregando...' : isLoggedIn ? 'Finalizar compra' : 'Entrar para comprar'}
+    </button>
+  );
+}
+
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface CartDrawerProps {
   lojaSlug: string;
-  whatsapp?: string;
+  tenant: Tenant | null;
   isOpen: boolean;
   onClose: () => void;
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
-export default function CartDrawer({ lojaSlug, whatsapp, isOpen, onClose }: CartDrawerProps) {
+export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDrawerProps) {
   const { items, totalItens, totalValor, removerItem, limparCarrinho } = useCarrinho(lojaSlug);
   const drawerRef = useRef<HTMLDivElement>(null);
   const [isRegistrandoPedido, setIsRegistrandoPedido] = useState(false);
+
+  const isPlanPlus = tenant?.subscription?.plan === 'plus';
+  const whatsapp = tenant?.whatsapp;
 
   // Fecha ao pressionar Escape
   useEffect(() => {
@@ -305,25 +339,33 @@ export default function CartDrawer({ lojaSlug, whatsapp, isOpen, onClose }: Cart
               </span>
             </div>
 
-            {/* Botão WhatsApp */}
-            {whatsapp ? (
-              <button
-                onClick={handleEnviarWhatsApp}
-                disabled={isRegistrandoPedido}
-                className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-[#25D366] hover:bg-[#1ebe5d] active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
-              >
-                <IconWhatsApp className="size-6 flex-shrink-0" />
-                {isRegistrandoPedido ? 'Registrando pedido...' : 'Enviar pedido via WhatsApp'}
-              </button>
+            {/* Botão Checkout (PLUS) ou WhatsApp (BASIC) */}
+            {isPlanPlus ? (
+              <>
+                <BotaoCheckoutPlus lojaSlug={lojaSlug} disabled={false} />
+                <p className="text-[11px] text-gray-400 text-center leading-relaxed">
+                  Pagamento seguro via Mercado Pago
+                </p>
+              </>
+            ) : whatsapp ? (
+              <>
+                <button
+                  onClick={handleEnviarWhatsApp}
+                  disabled={isRegistrandoPedido}
+                  className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-[#25D366] hover:bg-[#1ebe5d] active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
+                >
+                  <IconWhatsApp className="size-6 flex-shrink-0" />
+                  {isRegistrandoPedido ? 'Registrando pedido...' : 'Enviar pedido via WhatsApp'}
+                </button>
+                <p className="text-[11px] text-gray-400 text-center leading-relaxed">
+                  Ao clicar, você será redirecionado ao WhatsApp com o resumo do pedido.
+                </p>
+              </>
             ) : (
               <div className="text-center text-xs text-gray-400 py-2">
                 WhatsApp não configurado pela loja.
               </div>
             )}
-
-            <p className="text-[11px] text-gray-400 text-center leading-relaxed">
-              Ao clicar, você será redirecionado ao WhatsApp com o resumo do pedido.
-            </p>
           </div>
         )}
       </div>

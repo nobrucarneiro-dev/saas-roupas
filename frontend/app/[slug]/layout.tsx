@@ -66,7 +66,7 @@ export default function LojaPublicaLayout({ children }: { children: React.ReactN
       </footer>
 
       {/* Carrinho flutuante — renderizado apenas quando há itens */}
-      <CartFloat lojaSlug={slug} whatsapp={loja?.whatsapp} />
+      <CartFloat lojaSlug={slug} tenant={loja} />
     </div>
   );
 }
