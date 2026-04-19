@@ -144,9 +144,7 @@ export default function CheckoutPage() {
         cep, rua, numero, complemento, bairro, cidade, estado,
       }));
 
-      // Limpar carrinho antes de redirecionar
-      limparCarrinho();
-
+      // NÃO limpar carrinho aqui - será limpo na página de sucesso
       // Redirecionar para Mercado Pago
       window.location.href = preferencia.init_point;
     } catch (error: any) {

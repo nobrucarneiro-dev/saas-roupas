@@ -1,7 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useCarrinho } from '@/hooks/useCarrinho';
 
 function IconClock({ className }: { className?: string }) {
   return (
@@ -14,6 +16,12 @@ function IconClock({ className }: { className?: string }) {
 export default function CheckoutPendentePage() {
   const params = useParams();
   const slug = params?.slug as string;
+  const { limparCarrinho } = useCarrinho(slug);
+
+  // Limpar carrinho quando pagamento estiver pendente (pedido foi criado)
+  useEffect(() => {
+    limparCarrinho();
+  }, [limparCarrinho]);
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-4">
