@@ -48,7 +48,32 @@ export function useCarrinho(lojaSlug: string) {
   const [items, setItems] = useState<CarrinhoItem[]>([]);
 
   useEffect(() => {
-    setItems(lerCarrinho(lojaSlug));
+    const carrinhoLido = lerCarrinho(lojaSlug);
+    
+    // Validar e limpar itens inválidos
+    const carrinhoValido = carrinhoLido.filter((item) => {
+      const temDadosBasicos = 
+        item.product_id && 
+        item.product_name && 
+        item.product_slug &&
+        typeof item.product_price === 'number' &&
+        item.product_price > 0 &&
+        item.quantity > 0;
+      
+      if (!temDadosBasicos) {
+        console.warn('Item inválido removido do carrinho:', item);
+        return false;
+      }
+      
+      return true;
+    });
+    
+    // Se removeu itens inválidos, salvar carrinho limpo
+    if (carrinhoValido.length !== carrinhoLido.length) {
+      salvarCarrinho(lojaSlug, carrinhoValido);
+    }
+    
+    setItems(carrinhoValido);
   }, [lojaSlug]);
 
   const adicionarItem = useCallback(
