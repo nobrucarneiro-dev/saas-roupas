@@ -35,6 +35,10 @@ function lerCarrinho(lojaSlug: string): CarrinhoItem[] {
 function salvarCarrinho(lojaSlug: string, items: CarrinhoItem[]): void {
   try {
     localStorage.setItem(chaveStorage(lojaSlug), JSON.stringify(items));
+    // Disparar evento customizado para atualizar o CartFloat
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('carrinhoAtualizado'));
+    }
   } catch {
     // silencia erros de localStorage (modo privado, storage cheio, etc.)
   }

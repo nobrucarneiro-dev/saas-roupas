@@ -42,11 +42,11 @@ class CepController extends Controller
             return response()->json([
                 'data' => [
                     'cep' => $data['cep'] ?? null,
-                    'street' => $data['logradouro'] ?? '',
-                    'complement' => $data['complemento'] ?? '',
-                    'neighborhood' => $data['bairro'] ?? '',
-                    'city' => $data['localidade'] ?? '',
-                    'state' => $data['uf'] ?? '',
+                    'rua' => $data['logradouro'] ?? '',
+                    'complemento' => $data['complemento'] ?? '',
+                    'bairro' => $data['bairro'] ?? '',
+                    'cidade' => $data['localidade'] ?? '',
+                    'estado' => $data['uf'] ?? '',
                 ],
                 'message' => 'CEP encontrado.',
                 'status' => 200,

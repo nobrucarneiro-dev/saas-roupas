@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useCarrinho } from '@/hooks/useCarrinho';
 import CartDrawer from './CartDrawer';
 import type { Tenant } from '@/types';
@@ -38,6 +38,17 @@ interface CartFloatProps {
 export default function CartFloat({ lojaSlug, tenant }: CartFloatProps) {
   const { totalItens } = useCarrinho(lojaSlug);
   const [drawerAberto, setDrawerAberto] = useState(false);
+  const [forceUpdate, setForceUpdate] = useState(0);
+
+  // Forçar atualização quando o carrinho mudar
+  useEffect(() => {
+    const handleCarrinhoChange = () => {
+      setForceUpdate((prev) => prev + 1);
+    };
+
+    window.addEventListener('carrinhoAtualizado', handleCarrinhoChange);
+    return () => window.removeEventListener('carrinhoAtualizado', handleCarrinhoChange);
+  }, []);
 
   if (totalItens === 0) return null;
 
