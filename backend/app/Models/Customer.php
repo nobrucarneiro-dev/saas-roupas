@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -11,13 +10,12 @@ use Laravel\Sanctum\HasApiTokens;
 
 class Customer extends Authenticatable
 {
-    use HasApiTokens, HasFactory, HasUuids, Notifiable, BelongsToTenant;
+    use HasApiTokens, HasFactory, HasUuids, Notifiable;
 
     protected $keyType = 'string';
     public $incrementing = false;
 
     protected $fillable = [
-        'tenant_id',
         'name',
         'email',
         'password',
@@ -35,14 +33,9 @@ class Customer extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-            'active' => 'boolean',
+            'password'          => 'hashed',
+            'active'            => 'boolean',
         ];
-    }
-
-    public function tenant(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo(Tenant::class);
     }
 
     public function addresses(): \Illuminate\Database\Eloquent\Relations\HasMany
@@ -68,5 +61,13 @@ class Customer extends Authenticatable
     public function isActive(): bool
     {
         return $this->active === true;
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $frontendUrl = rtrim(config('app.frontend_url', 'https://feirafy.com.br'), '/');
+        $url = "{$frontendUrl}/cliente/resetar-senha?token={$token}&email=" . urlencode($this->email);
+
+        $this->notify(new \Illuminate\Auth\Notifications\ResetPassword($token));
     }
 }

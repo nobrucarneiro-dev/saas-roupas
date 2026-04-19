@@ -3,22 +3,18 @@ import type { ApiResponse } from '@/types';
 
 export interface CheckoutItem {
   product_id: string;
-  product_name: string;
-  price: number;
   quantity: number;
 }
 
 export interface CriarPreferenciaPayload {
   items: CheckoutItem[];
-  customer_name?: string;
-  customer_phone?: string;
-  customer_email?: string;
 }
 
 export interface PreferenciaMercadoPago {
   init_point: string;
   sandbox_init_point?: string;
   preference_id: string;
+  order_id: string;
 }
 
 export async function criarPreferenciaMercadoPago(

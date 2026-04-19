@@ -27,14 +27,7 @@ class ReviewController extends Controller
             ], 403);
         }
 
-        $customer = $request->user('customer');
-
-        if (!$customer || $customer->tenant_id !== $tenant->id) {
-            return response()->json([
-                'message' => 'Não autorizado.',
-                'status' => 403,
-            ], 403);
-        }
+        $customer = $request->user();
 
         $validator = Validator::make($request->all(), [
             'product_id' => 'nullable|uuid|exists:products,id',

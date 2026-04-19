@@ -130,22 +130,17 @@ export default function CheckoutPage() {
       const preferencia = await criarPreferenciaMercadoPago(lojaSlug, {
         items: items.map((item) => ({
           product_id: item.product_id,
-          product_name: item.product_name,
-          price: toFloat(item.product_price),
           quantity: item.quantity,
         })),
-        customer_name: customer?.name,
-        customer_phone: customer?.phone,
-        customer_email: customer?.email,
       });
 
-      // Salvar endereço no localStorage para recuperar depois
+      // Salvar endereço e order_id no localStorage para recuperar depois
       localStorage.setItem(`checkout_endereco_${lojaSlug}`, JSON.stringify({
         cep, rua, numero, complemento, bairro, cidade, estado,
       }));
+      localStorage.setItem(`checkout_order_id_${lojaSlug}`, preferencia.order_id);
 
       // NÃO limpar carrinho aqui - será limpo na página de sucesso
-      // Redirecionar para Mercado Pago
       window.location.href = preferencia.init_point;
     } catch (error: any) {
       setErro(error.response?.data?.message || 'Erro ao processar pagamento. Tente novamente.');

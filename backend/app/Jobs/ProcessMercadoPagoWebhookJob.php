@@ -24,56 +24,83 @@ class ProcessMercadoPagoWebhookJob implements ShouldQueue
 
     public function handle(PaymentProvider $paymentProvider): void
     {
-        $payment = $paymentProvider->getPayment($this->paymentId);
-        $status = $payment['status'] ?? null;
-        $externalReference = $payment['external_reference'] ?? null;
+        $paymentData = $paymentProvider->getPayment($this->paymentId);
+        $mpStatus    = $paymentData['status'] ?? null;
+        $externalRef = $paymentData['external_reference'] ?? null;
 
         Log::info('[payments] Processando pagamento', [
             'payment_id' => $this->paymentId,
-            'status'     => $status,
+            'status'     => $mpStatus,
         ]);
 
-        if (!$externalReference) {
+        if (! $externalRef) {
             Log::warning('[payments] external_reference ausente — ignorando', [
                 'payment_id' => $this->paymentId,
             ]);
             return;
         }
 
-        $order = Order::find($externalReference);
+        $order = Order::find($externalRef);
 
-        if (!$order) {
+        if (! $order) {
             Log::warning('[payments] Pedido não encontrado', [
-                'payment_id'         => $this->paymentId,
-                'external_reference' => $externalReference,
+                'payment_id'  => $this->paymentId,
+                'external_ref' => $externalRef,
             ]);
             return;
         }
 
-        $newStatus = match ($status) {
+        $newOrderStatus = match ($mpStatus) {
             'approved' => 'paid',
             'rejected' => 'cancelled',
-            'pending'  => 'pending',
             default    => null,
         };
 
-        if ($newStatus === null) {
-            Log::info('[payments] Status desconhecido — ignorando', [
+        // Idempotência: não processar novamente se o pedido já está no status final
+        if ($newOrderStatus !== null && $order->status === $newOrderStatus) {
+            Log::info('[payments] Pedido já está no status alvo — ignorando', [
                 'payment_id' => $this->paymentId,
-                'status'     => $status,
+                'order_id'   => $order->id,
+                'status'     => $order->status,
             ]);
             return;
         }
 
-        $order->update(['status' => $newStatus]);
+        if ($newOrderStatus !== null) {
+            $order->update(['status' => $newOrderStatus]);
+        }
+
+        // Atualizar o registro de Payment com os dados vindos do Mercado Pago
+        $payment = $order->payments()->first();
+        if ($payment) {
+            $paymentUpdate = [
+                'mp_payment_id'  => (string) $this->paymentId,
+                'status_detail'  => $paymentData['status_detail'] ?? null,
+                'payment_method' => $paymentData['payment_method_id'] ?? null,
+                'payment_type'   => $paymentData['payment_type_id'] ?? null,
+                'status'         => match ($mpStatus) {
+                    'approved'   => 'approved',
+                    'rejected'   => 'rejected',
+                    'cancelled'  => 'cancelled',
+                    'in_process' => 'in_process',
+                    default      => 'pending',
+                },
+            ];
+
+            if ($mpStatus === 'approved') {
+                $paymentUpdate['approved_at'] = now();
+            }
+
+            $payment->update($paymentUpdate);
+        }
 
         Log::info('[payments] Pedido atualizado', [
-            'payment_id' => $this->paymentId,
-            'order_id'   => $order->id,
-            'status'     => $newStatus,
+            'payment_id'   => $this->paymentId,
+            'order_id'     => $order->id,
+            'order_status' => $newOrderStatus ?? $order->status,
         ]);
 
-        if ($status === 'approved') {
+        if ($mpStatus === 'approved') {
             dispatch(new NotificarPagamento($order->id));
         }
     }

@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role'        => \App\Http\Middleware\CheckRole::class,
             'plus'        => \App\Http\Middleware\EnsurePlusPlan::class,
             'user.active' => \App\Http\Middleware\EnsureUserIsActive::class,
+            'customer'    => \App\Http\Middleware\EnsureAuthenticatedCustomer::class,
         ]);
 
         // Aplica security headers em todas as respostas da API

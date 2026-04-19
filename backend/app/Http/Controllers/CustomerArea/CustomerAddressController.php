@@ -12,7 +12,7 @@ class CustomerAddressController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $customer = $request->user('customer');
+        $customer = $request->user();
         $addresses = $customer->addresses()->orderBy('is_default', 'desc')->get();
 
         return response()->json([
@@ -24,7 +24,7 @@ class CustomerAddressController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $customer = $request->user('customer');
+        $customer = $request->user();
 
         $validator = Validator::make($request->all(), [
             'label' => 'nullable|string|max:50',
@@ -57,7 +57,7 @@ class CustomerAddressController extends Controller
 
     public function update(Request $request, string $id): JsonResponse
     {
-        $customer = $request->user('customer');
+        $customer = $request->user();
         $address = $customer->addresses()->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
@@ -91,7 +91,7 @@ class CustomerAddressController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse
     {
-        $customer = $request->user('customer');
+        $customer = $request->user();
         $address = $customer->addresses()->findOrFail($id);
 
         $address->delete();

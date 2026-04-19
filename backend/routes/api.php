@@ -153,25 +153,29 @@ Route::prefix('{slug}/auth')->name('customer.auth.')->middleware('throttle:60,1'
     Route::post('/resetar-senha', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'resetarSenha'])->name('resetar-senha');
 });
 
-// Área autenticada do cliente final
-Route::prefix('{slug}')->middleware(['auth:sanctum'])->group(function () {
+// Área autenticada do cliente final — requer Customer autenticado (não admin)
+Route::prefix('{slug}')->middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::get('/auth/me', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'me'])->name('customer.auth.me');
     Route::post('/auth/logout', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'logout'])->name('customer.auth.logout');
-    
+
     // Endereços
     Route::prefix('minha-conta')->name('customer.')->group(function () {
         Route::get('/enderecos', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'index'])->name('enderecos.index');
         Route::post('/enderecos', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'store'])->name('enderecos.store');
         Route::put('/enderecos/{id}', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'update'])->name('enderecos.update');
         Route::delete('/enderecos/{id}', [\App\Http\Controllers\CustomerArea\CustomerAddressController::class, 'destroy'])->name('enderecos.destroy');
-        
-        // Pedidos
+
+        // Pedidos (escopados por tenant via slug)
         Route::get('/pedidos', [\App\Http\Controllers\CustomerArea\CustomerOrderController::class, 'index'])->name('pedidos.index');
         Route::get('/pedidos/{id}', [\App\Http\Controllers\CustomerArea\CustomerOrderController::class, 'show'])->name('pedidos.show');
     });
-    
+
     // Reviews (criar)
     Route::post('/reviews', [\App\Http\Controllers\Publico\ReviewController::class, 'store'])->name('customer.reviews.store');
+
+    // Checkout Mercado Pago (plano Plus)
+    Route::post('/checkout/criar-preferencia', [CheckoutController::class, 'criarPreferencia'])
+        ->name('publico.checkout.criar-preferencia');
 });
 
 // Reviews públicos (listar)
@@ -180,11 +184,6 @@ Route::get('/{slug}/produtos/{produtoSlug}/reviews', [\App\Http\Controllers\Publ
 
 // Consulta CEP (público)
 Route::get('/{slug}/cep/{cep}', [\App\Http\Controllers\Publico\CepController::class, 'show'])->name('publico.cep.show');
-
-// Checkout Mercado Pago (requer autenticação customer, plano plus)
-Route::post('/{slug}/checkout/criar-preferencia', [CheckoutController::class, 'criarPreferencia'])
-    ->middleware(['auth:sanctum'])
-    ->name('publico.checkout.criar-preferencia');
 
 /*
 |--------------------------------------------------------------------------
