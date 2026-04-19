@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 
 class CepController extends Controller
 {
-    public function show(string $cep): JsonResponse
+    public function show(string $slug, string $cep): JsonResponse
     {
         // Remove caracteres não numéricos
         $cep = preg_replace('/\D/', '', $cep);
