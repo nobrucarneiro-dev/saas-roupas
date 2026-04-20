@@ -36,6 +36,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // Excluir rotas públicas, webhooks e rotas de customer da verificação CSRF
         $middleware->validateCsrfTokens(except: [
             'api/webhook/mercadopago',
+            'api/webhook/mercadopago/subscription',
+            'api/auth/login',
+            'api/auth/cadastro',
+            'api/auth/esqueci-senha',
+            'api/auth/resetar-senha',
+            'api/auth/aceitar-convite',
             'api/*/eventos',
             'api/*/pedidos',
             'api/*/auth/registro',
