@@ -11,9 +11,7 @@ class EnsureAuthenticatedCustomer
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $customer = auth('customer')->user();
-        
-        if (! $customer || ! ($customer instanceof Customer)) {
+        if (! ($request->user() instanceof Customer)) {
             return response()->json([
                 'message' => 'Acesso restrito a clientes.',
                 'status'  => 403,

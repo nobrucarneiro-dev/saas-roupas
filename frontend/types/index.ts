@@ -130,11 +130,14 @@ export interface ProductEvent {
 
 export interface Customer {
   id: string;
-  tenant_id: string;
   name: string;
   email: string;
   phone: string;
-  created_at: string;
+  cpf?: string;
+  active?: boolean;
+  email_verified_at?: string | null;
+  created_at?: string;
+  token?: string;
 }
 
 export interface Review {

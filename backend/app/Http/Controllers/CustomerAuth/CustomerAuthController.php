@@ -62,9 +62,7 @@ class CustomerAuthController extends Controller
             'active'   => true,
         ]);
 
-        auth('customer')->login($customer);
-        
-        $request->session()->regenerate();
+        $token = $customer->createToken('customer-token')->plainTextToken;
 
         return response()->json([
             'data' => [
@@ -72,6 +70,7 @@ class CustomerAuthController extends Controller
                 'name'  => $customer->name,
                 'email' => $customer->email,
                 'phone' => $customer->phone,
+                'token' => $token,
             ],
             'message' => 'Cadastro realizado com sucesso!',
             'status'  => 201,
@@ -122,9 +121,8 @@ class CustomerAuthController extends Controller
             ], 403);
         }
 
-        auth('customer')->login($customer);
-        
-        $request->session()->regenerate();
+        $customer->tokens()->delete();
+        $token = $customer->createToken('customer-token')->plainTextToken;
 
         return response()->json([
             'data' => [
@@ -132,6 +130,7 @@ class CustomerAuthController extends Controller
                 'name'  => $customer->name,
                 'email' => $customer->email,
                 'phone' => $customer->phone,
+                'token' => $token,
             ],
             'message' => 'Login realizado com sucesso!',
             'status'  => 200,
@@ -144,10 +143,7 @@ class CustomerAuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
-        auth('customer')->logout();
-        
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $request->user()->currentAccessToken()->delete();
 
         return response()->json([
             'message' => 'Logout realizado com sucesso.',
@@ -161,14 +157,7 @@ class CustomerAuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
-        $customer = auth('customer')->user();
-        
-        if (!$customer) {
-            return response()->json([
-                'message' => 'Não autenticado.',
-                'status'  => 401,
-            ], 401);
-        }
+        $customer = $request->user();
 
         return response()->json([
             'data' => [

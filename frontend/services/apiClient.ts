@@ -28,6 +28,20 @@ apiClient.interceptors.request.use(
     if (CSRF_METHODS.has(config.method?.toLowerCase() ?? '')) {
       await ensureCsrfToken();
     }
+
+    // Inject customer Bearer token only for slug-based customer routes (not admin/painel/auth)
+    if (typeof window !== 'undefined') {
+      const customerToken = localStorage.getItem('customer_token');
+      if (customerToken) {
+        const url = config.url ?? '';
+        const SYSTEM_PREFIXES = /^\/api\/(painel|admin|auth|webhook|health|cliente)\//;
+        if (!SYSTEM_PREFIXES.test(url)) {
+          config.headers = config.headers ?? {};
+          config.headers['Authorization'] = `Bearer ${customerToken}`;
+        }
+      }
+    }
+
     return config;
   },
   (error: AxiosError) => Promise.reject(error),

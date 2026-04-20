@@ -154,7 +154,7 @@ Route::prefix('{slug}/auth')->name('customer.auth.')->middleware('throttle:60,1'
 });
 
 // Área autenticada do cliente final — requer Customer autenticado (não admin)
-Route::prefix('{slug}')->middleware(['auth:customer', 'customer'])->group(function () {
+Route::prefix('{slug}')->middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::get('/auth/me', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'me'])->name('customer.auth.me');
     Route::post('/auth/logout', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'logout'])->name('customer.auth.logout');
 
