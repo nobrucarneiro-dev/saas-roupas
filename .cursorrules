@@ -1,7 +1,8 @@
-# Cursor Rules — SaaS Roupas
+# Cursor Rules — Feirafy
 
 ## Identidade do projeto
-Plataforma SaaS multi-tenant para lojistas do Brás.
+Feirafy - A Feira da Madrugada agora online!
+Plataforma SaaS multi-tenant para lojistas.
 Stack: Laravel 11 (PHP 8.3) + Next.js 14 + PostgreSQL 16 + Redis + Sanctum.
 Referência completa: @CONTEXT.md
 

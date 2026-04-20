@@ -8,6 +8,22 @@ export interface CheckoutItem {
 
 export interface CriarPreferenciaPayload {
   items: CheckoutItem[];
+  
+  // Dados de frete
+  shipping_method?: string;
+  shipping_service?: string;
+  shipping_cost?: number;
+  shipping_delivery_days?: number;
+  shipping_company?: string;
+  
+  // Endereço de entrega
+  shipping_cep: string;
+  shipping_rua: string;
+  shipping_numero: string;
+  shipping_complemento?: string;
+  shipping_bairro: string;
+  shipping_cidade: string;
+  shipping_estado: string;
 }
 
 export interface PreferenciaMercadoPago {

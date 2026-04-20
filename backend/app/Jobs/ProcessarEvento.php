@@ -11,7 +11,6 @@ class ProcessarEvento implements ShouldQueue
 {
     use Queueable;
 
-    public $connection = 'redis';
     public $tries = 3;
 
     private const ALLOWED_ACTIONS = [
@@ -25,7 +24,9 @@ class ProcessarEvento implements ShouldQueue
         private readonly string $tenant_id,
         private readonly string $product_id,
         private readonly string $action,
-    ) {}
+    ) {
+        $this->onConnection('redis');
+    }
 
     public function handle(): void
     {

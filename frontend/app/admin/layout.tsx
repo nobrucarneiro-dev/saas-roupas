@@ -108,7 +108,7 @@ function Sidebar({ user, onLogout, onClose }: SidebarProps) {
           </div>
           <div>
             <span className="font-semibold text-white block leading-tight">Admin</span>
-            <span className="text-xs text-gray-400">SaaS Brás</span>
+            <span className="text-xs text-gray-400">Feirafy</span>
           </div>
         </div>
         {onClose && (

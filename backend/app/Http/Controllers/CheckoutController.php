@@ -22,7 +22,14 @@ class CheckoutController extends Controller
      */
     public function criarPreferencia(Request $request, string $slug): JsonResponse
     {
-        $customer = $request->user(); // Customer garantido pelo middleware 'customer'
+        $customer = auth('customer')->user(); // Customer garantido pelo middleware 'customer'
+        
+        if (!$customer) {
+            return response()->json([
+                'message' => 'Você precisa estar logado para finalizar a compra.',
+                'status'  => 401,
+            ], 401);
+        }
 
         $tenant = Tenant::where('slug', $slug)
             ->whereHas('subscription', fn ($q) => $q->where('plan', 'plus')->where('status', 'active'))
@@ -32,6 +39,22 @@ class CheckoutController extends Controller
             'items'              => 'required|array|min:1',
             'items.*.product_id' => 'required|uuid',
             'items.*.quantity'   => 'required|integer|min:1',
+            
+            // Dados de frete
+            'shipping_method' => 'nullable|string',
+            'shipping_service' => 'nullable|string',
+            'shipping_cost' => 'nullable|numeric|min:0',
+            'shipping_delivery_days' => 'nullable|integer',
+            'shipping_company' => 'nullable|string',
+            
+            // Endereço de entrega
+            'shipping_cep' => 'required|string|min:8|max:9',
+            'shipping_rua' => 'required|string|max:255',
+            'shipping_numero' => 'required|string|max:50',
+            'shipping_complemento' => 'nullable|string|max:255',
+            'shipping_bairro' => 'required|string|max:100',
+            'shipping_cidade' => 'required|string|max:100',
+            'shipping_estado' => 'required|string|size:2',
         ]);
 
         $productIds = collect($validated['items'])->pluck('product_id')->unique()->values();
@@ -49,6 +72,17 @@ class CheckoutController extends Controller
             ], 422);
         }
 
+        // Validar estoque antes de criar pedido
+        foreach ($validated['items'] as $item) {
+            $product = $products->get($item['product_id']);
+            if ($product->stock < $item['quantity']) {
+                return response()->json([
+                    'message' => "O produto \"{$product->name}\" não possui estoque suficiente. Disponível: {$product->stock}.",
+                    'status'  => 422,
+                ], 422);
+            }
+        }
+
         $accessToken = config('services.mercadopago.access_token');
         if (! $accessToken) {
             return response()->json([
@@ -59,7 +93,7 @@ class CheckoutController extends Controller
 
         // Persiste tudo antes de chamar o Mercado Pago
         $order = DB::transaction(function () use ($tenant, $customer, $validated, $products) {
-            $total = 0.0;
+            $subtotal = 0.0;
 
             $order = Order::create([
                 'tenant_id'      => $tenant->id,
@@ -68,11 +102,27 @@ class CheckoutController extends Controller
                 'customer_phone' => $customer->phone ?? '',
                 'status'         => 'new',
                 'total'          => 0,
+                
+                // Dados de frete
+                'shipping_method' => $validated['shipping_method'] ?? null,
+                'shipping_service' => $validated['shipping_service'] ?? null,
+                'shipping_cost' => $validated['shipping_cost'] ?? 0,
+                'shipping_delivery_days' => $validated['shipping_delivery_days'] ?? null,
+                'shipping_company' => $validated['shipping_company'] ?? null,
+                
+                // Endereço de entrega
+                'shipping_cep' => $validated['shipping_cep'],
+                'shipping_rua' => $validated['shipping_rua'],
+                'shipping_numero' => $validated['shipping_numero'],
+                'shipping_complemento' => $validated['shipping_complemento'] ?? null,
+                'shipping_bairro' => $validated['shipping_bairro'],
+                'shipping_cidade' => $validated['shipping_cidade'],
+                'shipping_estado' => strtoupper($validated['shipping_estado']),
             ]);
 
             foreach ($validated['items'] as $item) {
                 $product = $products->get($item['product_id']);
-                $total  += (float) $product->price * (int) $item['quantity'];
+                $subtotal  += (float) $product->price * (int) $item['quantity'];
 
                 $order->items()->create([
                     'product_id'   => $product->id,
@@ -80,7 +130,13 @@ class CheckoutController extends Controller
                     'price'        => $product->price,
                     'quantity'     => (int) $item['quantity'],
                 ]);
+
+                // Decrementar estoque
+                $product->decrement('stock', (int) $item['quantity']);
             }
+
+            $shippingCost = (float) ($validated['shipping_cost'] ?? 0);
+            $total = $subtotal + $shippingCost;
 
             $order->update(['total' => $total]);
 
@@ -103,17 +159,16 @@ class CheckoutController extends Controller
             ];
         })->toArray();
 
-        $frontendUrl = config('app.frontend_url', 'https://feirafy.com.br');
+        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
 
         $payload = [
             'items'              => $mpItems,
             'back_urls'          => [
-                'success' => "{$frontendUrl}/{$slug}/checkout/sucesso",
-                'failure' => "{$frontendUrl}/{$slug}/checkout/erro",
-                'pending' => "{$frontendUrl}/{$slug}/checkout/pendente",
+                'success' => "{$frontendUrl}/{$slug}/checkout/sucesso?order_id={$order->id}",
+                'failure' => "{$frontendUrl}/{$slug}/checkout/erro?order_id={$order->id}",
+                'pending' => "{$frontendUrl}/{$slug}/checkout/pendente?order_id={$order->id}",
             ],
-            'auto_return'        => 'approved',
-            'external_reference' => $order->id, // order_id — webhook usa isso para atualizar o pedido
+            'external_reference' => $order->id,
             'statement_descriptor' => substr($tenant->name, 0, 22),
             'payer'              => [
                 'name'  => $customer->name,
@@ -128,6 +183,12 @@ class CheckoutController extends Controller
         }
 
         try {
+            Log::info('Criando preferência Mercado Pago', [
+                'tenant_id' => $tenant->id,
+                'order_id' => $order->id,
+                'payload' => $payload,
+            ]);
+
             $response = Http::withToken($accessToken)
                 ->timeout(30)
                 ->post('https://api.mercadopago.com/checkout/preferences', $payload);
@@ -143,6 +204,7 @@ class CheckoutController extends Controller
                     'tenant_id'   => $tenant->id,
                     'order_id'    => $order->id,
                     'http_status' => $response->status(),
+                    'response_body' => $response->json(),
                 ]);
 
                 return response()->json([

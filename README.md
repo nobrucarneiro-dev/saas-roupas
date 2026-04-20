@@ -1,4 +1,4 @@
-# 🚀 SaaS Brás - Plataforma Multi-tenant para Lojistas
+# 🚀 Feirafy - Plataforma Multi-tenant para Lojistas
 
 [![Laravel](https://img.shields.io/badge/Laravel-11-FF2D20?logo=laravel)](https://laravel.com)
 [![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=next.js)](https://nextjs.org)
@@ -6,7 +6,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)](https://docker.com)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Plataforma SaaS multi-tenant completa para lojistas do Brás gerenciarem seus produtos, pedidos e vendas online com checkout via Mercado Pago e geração de conteúdo com IA.
+A Feira da Madrugada agora online! Plataforma SaaS multi-tenant completa para lojistas gerenciarem seus produtos, pedidos e vendas online com checkout via Mercado Pago e geração de conteúdo com IA.
 
 ---
 
@@ -27,7 +27,9 @@ Plataforma SaaS multi-tenant completa para lojistas do Brás gerenciarem seus pr
 
 ## 🎯 Sobre
 
-O **SaaS Brás** é uma plataforma completa que permite lojistas do Brás (e de qualquer lugar) criarem suas lojas online de forma rápida e profissional, com recursos avançados de checkout integrado ao Mercado Pago e geração automática de conteúdo de marketing usando IA.
+O **Feirafy** é uma plataforma completa que permite lojistas criarem suas lojas online de forma rápida e profissional, com recursos avançados de checkout integrado ao Mercado Pago e geração automática de conteúdo de marketing usando IA.
+
+**A Feira da Madrugada agora online** - Trazendo modernidade e tecnologia para o comércio tradicional.
 
 ### Principais Diferenciais
 
@@ -107,8 +109,8 @@ O **SaaS Brás** é uma plataforma completa que permite lojistas do Brás (e de 
 
 ```bash
 # 1. Clonar repositório
-git clone https://github.com/seu-usuario/saas-bras.git
-cd saas-bras
+git clone https://github.com/seu-usuario/feirafy.git
+cd feirafy
 
 # 2. Copiar variáveis de ambiente
 cp .env.example .env
@@ -151,8 +153,8 @@ apt update && apt upgrade -y
 curl -fsSL https://get.docker.com | sh
 
 # 2. Clonar e configurar
-git clone https://github.com/seu-usuario/saas-bras.git
-cd saas-bras
+git clone https://github.com/seu-usuario/feirafy.git
+cd feirafy
 cp .env.production.example .env.production
 nano .env.production  # Editar variáveis
 
@@ -290,4 +292,4 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 
 ---
 
-**Made with ❤️ for Brás sellers**
+**Made with ❤️ for sellers everywhere - A Feira da Madrugada agora online**

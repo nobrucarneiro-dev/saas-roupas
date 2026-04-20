@@ -8,8 +8,8 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "SaaS Brás",
-  description: "Plataforma de vendas para lojistas do Brás",
+  title: "Feirafy",
+  description: "A Feira da Madrugada agora online - Plataforma de vendas para lojistas",
 };
 
 export default function RootLayout({
@@ -18,7 +18,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className="h-full">
       <body className={`${geistSans.variable} antialiased`}>
         {children}
       </body>

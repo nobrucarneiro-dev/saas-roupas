@@ -9,6 +9,25 @@ import { ReviewSection } from '@/components/loja/ReviewSection';
 import { ModalAvaliacao } from '@/components/loja/ModalAvaliacao';
 import { formatBRL } from '@/lib/formatters';
 
+// ─── Componente de bandeirinhas decorativas ──────────────────────────────────
+
+function Bandeirinhas() {
+  const colors = ['#F97316', '#FACC15', '#8B5CF6', '#F97316', '#FACC15', '#8B5CF6', '#F97316', '#FACC15'];
+  
+  return (
+    <div className="absolute top-0 left-0 right-0 h-12 overflow-hidden">
+      <div className="flex justify-around">
+        {colors.map((color, i) => (
+          <svg key={i} width="40" height="48" viewBox="0 0 40 48" className="opacity-80">
+            <polygon points="0,0 40,0 20,40" fill={color} />
+            <line x1="20" y1="0" x2="20" y2="48" stroke="#FFFFFF" strokeWidth="1" opacity="0.3" />
+          </svg>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
 function IconWhatsApp({ className }: { className?: string }) {
@@ -77,7 +96,7 @@ function ProductCard({
   return (
     <Link
       href={`/${lojaSlug}/produtos/${produto.slug}`}
-      className="group bg-white rounded-2xl border border-gray-200 overflow-hidden hover:shadow-md hover:border-gray-300 transition-all duration-200 block"
+      className="group bg-white rounded-2xl shadow-sm overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-300 block border border-gray-100"
     >
       <div className="aspect-square bg-gray-100 overflow-hidden">
         {imagem ? (
@@ -96,12 +115,12 @@ function ProductCard({
       </div>
 
       <div className="p-4">
-        <p className="text-sm font-medium text-gray-900 truncate leading-snug">{produto.name}</p>
-        <p className="mt-1 text-base font-bold text-indigo-600">{formatBRL(produto.price)}</p>
+        <p className="text-sm font-semibold text-gray-900 truncate leading-snug">{produto.name}</p>
+        <p className="mt-1 text-xl font-bold text-orange-600">{formatBRL(produto.price)}</p>
         {semEstoque && (
           <span className="mt-2 inline-block text-xs text-red-500 font-medium">Sem estoque</span>
         )}
-        <span className="mt-3 flex items-center justify-center w-full py-2 rounded-xl bg-indigo-600 group-hover:bg-indigo-700 text-white text-xs font-semibold transition-colors">
+        <span className="mt-3 flex items-center justify-center w-full py-2 rounded-lg bg-orange-500 group-hover:bg-orange-600 text-white text-xs font-semibold transition-colors">
           Ver produto
         </span>
       </div>
@@ -170,18 +189,26 @@ export default function LojaPublicaPage() {
   return (
     <div>
       {/* Hero */}
-      <section className="bg-white border-b border-gray-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-16 text-center">
+      <section className="relative bg-gradient-to-br from-[#1E1B4B] via-[#312e81] to-[#4C1D95] overflow-hidden">
+        {/* Bandeirinhas decorativas */}
+        <Bandeirinhas />
+        
+        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-16 text-center">
           {loading ? (
             <HeroSkeleton />
           ) : (
             <>
+              {/* Tagline da feira */}
+              <p className="text-[#FACC15] text-sm font-semibold mb-6 uppercase tracking-wide">
+                A Feira da Madrugada agora online
+              </p>
+
               {/* Avatar inicial da loja */}
-              <div className="mx-auto mb-5 w-20 h-20 rounded-full bg-indigo-600 flex items-center justify-center text-white text-3xl font-bold shadow-lg">
+              <div className="mx-auto mb-5 w-20 h-20 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center text-white text-3xl font-bold shadow-lg ring-4 ring-white/20">
                 {loja?.name?.charAt(0).toUpperCase() ?? '?'}
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight">
+              <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-4">
                 {loja?.name}
               </h1>
 
@@ -190,7 +217,7 @@ export default function LojaPublicaPage() {
                   href={instagramUrl!}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 mt-2 text-sm text-gray-500 hover:text-pink-600 transition-colors"
+                  className="inline-flex items-center gap-1.5 mt-2 text-sm text-white/80 hover:text-white transition-colors"
                 >
                   <IconInstagram className="size-4" />
                   {loja.instagram.startsWith('@') ? loja.instagram : `@${loja.instagram}`}
@@ -201,7 +228,7 @@ export default function LojaPublicaPage() {
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href={`/${slug}/produtos`}
-                  className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-xl transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white font-semibold px-6 py-3 rounded-xl transition-colors shadow-md"
                 >
                   Ver catálogo completo
                   <IconArrowRight className="size-4" />
@@ -212,7 +239,7 @@ export default function LojaPublicaPage() {
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold px-6 py-3 rounded-xl transition-colors shadow-sm"
+                    className="inline-flex items-center gap-2 bg-green-500 hover:bg-green-600 text-white font-semibold px-6 py-3 rounded-xl transition-colors shadow-md"
                   >
                     <IconWhatsApp className="size-5" />
                     Falar no WhatsApp
@@ -227,11 +254,11 @@ export default function LojaPublicaPage() {
       {/* Produtos em destaque */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-bold text-gray-900">Produtos em destaque</h2>
+          <h2 className="text-2xl font-bold text-gray-900">Produtos em destaque</h2>
           {!loading && produtos.length > 0 && (
             <Link
               href={`/${slug}/produtos`}
-              className="text-sm text-indigo-600 hover:text-indigo-700 font-medium flex items-center gap-1"
+              className="text-sm text-orange-600 hover:text-orange-700 font-semibold flex items-center gap-1 transition-colors"
             >
               Ver todos
               <IconArrowRight className="size-4" />
@@ -240,7 +267,7 @@ export default function LojaPublicaPage() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {Array.from({ length: 8 }).map((_, i) => (
               <ProductCardSkeleton key={i} />
             ))}
@@ -251,7 +278,7 @@ export default function LojaPublicaPage() {
             <p className="text-sm">Nenhum produto disponível ainda.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {produtos.map((produto) => (
               <ProductCard
                 key={produto.id}
@@ -267,7 +294,7 @@ export default function LojaPublicaPage() {
           <div className="mt-10 text-center">
             <Link
               href={`/${slug}/produtos`}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 border border-indigo-200 hover:border-indigo-300 bg-indigo-50 hover:bg-indigo-100 px-6 py-3 rounded-xl transition-colors"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-orange-600 hover:text-orange-700 border-2 border-orange-300 hover:border-orange-400 bg-orange-50 hover:bg-orange-100 px-6 py-3 rounded-xl transition-all"
             >
               Ver catálogo completo
               <IconArrowRight className="size-4" />

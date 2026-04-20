@@ -110,18 +110,25 @@ interface MetricCardProps {
   iconBg: string;
   iconColor: string;
   highlight?: boolean;
+  borderLeft?: boolean;
+  valueBold?: boolean;
+  valueColor?: string;
 }
 
-function MetricCard({ label, value, sub, icon, iconBg, iconColor, highlight }: MetricCardProps) {
+function MetricCard({ label, value, sub, icon, iconBg, iconColor, highlight, borderLeft, valueBold, valueColor }: MetricCardProps) {
   return (
-    <div className={`bg-white rounded-xl border p-6 transition-shadow hover:shadow-md ${highlight ? 'border-indigo-200 ring-1 ring-indigo-100' : 'border-gray-200'}`}>
-      <div className="flex items-center justify-between mb-4">
+    <div className={`
+      bg-white rounded-2xl border shadow-sm p-6 transition-shadow duration-200 hover:shadow-md
+      ${highlight ? 'bg-orange-50 border-orange-200' : 'border-gray-100'}
+      ${borderLeft ? 'border-l-4 border-l-orange-500' : ''}
+    `}>
+      <div className="flex items-start justify-between mb-4">
         <p className="text-sm font-medium text-gray-500">{label}</p>
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}>
+        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${iconBg}`}>
           <span className={iconColor}>{icon}</span>
         </div>
       </div>
-      <p className="text-2xl font-bold text-gray-900 leading-none">{value}</p>
+      <p className={`text-3xl font-bold leading-none ${valueColor || 'text-gray-900'}`}>{value}</p>
       {sub && <p className="mt-1.5 text-xs text-gray-400">{sub}</p>}
     </div>
   );
@@ -147,30 +154,61 @@ function AcessoRestrito() {
 
 // ─── Seção de atalhos rápidos ─────────────────────────────────────────────────
 
+function IconArrowRight() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-5">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+    </svg>
+  );
+}
+
 function QuickActions() {
   const actions = [
-    { href: '/painel/produtos/novo', label: 'Adicionar produto', description: 'Cadastre um novo item no catálogo', color: 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100' },
-    { href: '/painel/pedidos', label: 'Ver pedidos', description: 'Acompanhe os pedidos recentes', color: 'text-emerald-600 bg-emerald-50 hover:bg-emerald-100' },
-    { href: '/painel/loja', label: 'Editar loja', description: 'Atualize os dados da sua loja', color: 'text-violet-600 bg-violet-50 hover:bg-violet-100' },
+    { 
+      href: '/painel/produtos/novo', 
+      icon: <IconCube className="size-6" />,
+      iconBg: 'bg-orange-100',
+      iconColor: 'text-orange-600',
+      label: 'Adicionar produto', 
+      description: 'Cadastre um novo item no catálogo',
+    },
+    { 
+      href: '/painel/pedidos', 
+      icon: <IconShoppingBag className="size-6" />,
+      iconBg: 'bg-purple-100',
+      iconColor: 'text-purple-600',
+      label: 'Ver pedidos', 
+      description: 'Acompanhe os pedidos recentes',
+    },
+    { 
+      href: '/painel/loja', 
+      icon: <IconCube className="size-6" />,
+      iconBg: 'bg-blue-100',
+      iconColor: 'text-blue-600',
+      label: 'Editar loja', 
+      description: 'Atualize os dados da sua loja',
+    },
   ];
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6">
-      <h2 className="text-sm font-semibold text-gray-700 mb-4">Ações rápidas</h2>
-      <div className="space-y-2">
-        {actions.map((action) => (
-          <a
-            key={action.href}
-            href={action.href}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${action.color}`}
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{action.label}</p>
-              <p className="text-xs opacity-75 truncate">{action.description}</p>
-            </div>
-          </a>
-        ))}
-      </div>
+    <div className="space-y-3">
+      <h2 className="text-lg font-bold text-gray-900 mb-4">Ações rápidas</h2>
+      {actions.map((action) => (
+        <a
+          key={action.href}
+          href={action.href}
+          className="flex items-center gap-4 bg-white border border-gray-200 hover:border-orange-200 hover:bg-orange-50 rounded-xl p-4 transition-all duration-150 hover:shadow-sm group"
+        >
+          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${action.iconBg}`}>
+            <span className={action.iconColor}>{action.icon}</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-gray-900">{action.label}</p>
+            <p className="text-xs text-gray-500 truncate">{action.description}</p>
+          </div>
+          <IconArrowRight className="text-gray-400 group-hover:text-orange-500 transition-colors flex-shrink-0" />
+        </a>
+      ))}
     </div>
   );
 }
@@ -208,13 +246,28 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* Cabeçalho */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">
-          {loading ? 'Dashboard' : `Olá, ${user?.name.split(' ')[0]} 👋`}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Aqui está um resumo do desempenho da sua loja.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {loading ? 'Dashboard' : `Olá, ${user?.name.split(' ')[0]} 👋`}
+          </h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Aqui está um resumo do desempenho da sua loja.
+          </p>
+        </div>
+        {!loading && user && (
+          <a
+            href={`/${user.tenant?.slug || 'loja'}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-orange-600 bg-white border border-orange-300 hover:bg-orange-50 rounded-lg transition-colors"
+          >
+            Ver minha loja
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+            </svg>
+          </a>
+        )}
       </div>
 
       {/* Erro global */}
@@ -232,81 +285,102 @@ export default function DashboardPage() {
               {Array.from({ length: 7 }).map((_, i) => <SkeletonCard key={i} />)}
             </div>
           ) : metricas ? (
-            <div className="space-y-4">
-              {/* Linha 1 — Produtos */}
+            <div className="space-y-6">
+              {/* Seção: Seus produtos */}
               <div>
-                <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Produtos</h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-bold text-gray-900">Seus produtos</h2>
+                  <a href="/painel/produtos" className="text-sm font-medium text-orange-600 hover:text-orange-700 flex items-center gap-1">
+                    Ver todos
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                  </a>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   <MetricCard
                     label="Total de produtos"
                     value={formatNumber(metricas.total_produtos)}
                     sub="no catálogo"
                     icon={<IconCube className="size-5" />}
-                    iconBg="bg-indigo-50"
-                    iconColor="text-indigo-600"
+                    iconBg="bg-blue-100"
+                    iconColor="text-blue-600"
                   />
                   <MetricCard
                     label="Produtos ativos"
                     value={formatNumber(metricas.produtos_ativos)}
                     sub={`${metricas.total_produtos > 0 ? Math.round((metricas.produtos_ativos / metricas.total_produtos) * 100) : 0}% do total`}
                     icon={<IconCheckCircle className="size-5" />}
-                    iconBg="bg-emerald-50"
-                    iconColor="text-emerald-600"
+                    iconBg="bg-green-100"
+                    iconColor="text-green-600"
                   />
                 </div>
               </div>
 
-              {/* Linha 2 — Pedidos */}
+              {/* Seção: Pedidos recentes */}
               <div>
-                <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Pedidos</h2>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-bold text-gray-900">Pedidos recentes</h2>
+                  <a href="/painel/pedidos" className="text-sm font-medium text-orange-600 hover:text-orange-700 flex items-center gap-1">
+                    Ver todos
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                  </a>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   <MetricCard
                     label="Total de pedidos"
                     value={formatNumber(metricas.total_pedidos)}
                     sub="todos os tempos"
                     icon={<IconShoppingBag className="size-5" />}
-                    iconBg="bg-violet-50"
-                    iconColor="text-violet-600"
+                    iconBg="bg-purple-100"
+                    iconColor="text-purple-600"
                   />
                   <MetricCard
                     label="Pedidos novos"
                     value={formatNumber(metricas.pedidos_novos)}
                     sub="aguardando atenção"
                     icon={<IconBell className="size-5" />}
-                    iconBg="bg-amber-50"
-                    iconColor="text-amber-600"
+                    iconBg="bg-orange-100"
+                    iconColor="text-orange-600"
                     highlight={metricas.pedidos_novos > 0}
+                    borderLeft={metricas.pedidos_novos > 0}
                   />
                   <MetricCard
                     label="Receita total"
                     value={formatCurrency(metricas.receita_total)}
                     sub="todos os pedidos"
                     icon={<IconCurrencyDollar className="size-5" />}
-                    iconBg="bg-green-50"
-                    iconColor="text-green-600"
+                    iconBg="bg-emerald-100"
+                    iconColor="text-emerald-600"
+                    valueColor="text-emerald-700"
                   />
                 </div>
               </div>
 
-              {/* Linha 3 — Analytics do mês */}
+              {/* Seção: Analytics da loja */}
               <div>
-                <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Este mês</h2>
+                <div className="mb-4">
+                  <h2 className="text-lg font-bold text-gray-900">Este mês</h2>
+                  <p className="text-sm text-gray-500">Analytics da loja</p>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   <MetricCard
                     label="Visualizações"
                     value={formatNumber(metricas.visualizacoes_mes)}
                     sub="visitas ao catálogo"
                     icon={<IconEye className="size-5" />}
-                    iconBg="bg-sky-50"
-                    iconColor="text-sky-600"
+                    iconBg="bg-cyan-100"
+                    iconColor="text-cyan-600"
                   />
                   <MetricCard
                     label="Cliques no WhatsApp"
                     value={formatNumber(metricas.cliques_whatsapp_mes)}
                     sub="intenções de compra"
                     icon={<IconChatBubble className="size-5" />}
-                    iconBg="bg-teal-50"
-                    iconColor="text-teal-600"
+                    iconBg="bg-green-100"
+                    iconColor="text-green-600"
                   />
                 </div>
               </div>
@@ -318,27 +392,27 @@ export default function DashboardPage() {
       {/* Acesso restrito para tenant_member */}
       {!loading && isMember && <AcessoRestrito />}
 
-      {/* Ações rápidas — todos os roles */}
+      {/* Ações rápidas + Dica — todos os roles */}
       {!loading && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-1">
             <QuickActions />
           </div>
 
-          {/* Dica do dia */}
-          <div className="lg:col-span-2 bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-xl p-6 text-white flex flex-col justify-between">
+          {/* Dica da plataforma */}
+          <div className="lg:col-span-2 bg-gradient-to-br from-[#1E1B4B] to-[#6366F1] rounded-2xl p-8 text-white flex flex-col justify-between shadow-lg">
             <div>
-              <p className="text-xs font-semibold text-indigo-200 uppercase tracking-wider mb-2">Dica da plataforma</p>
-              <h3 className="text-lg font-bold leading-snug">
+              <p className="text-sm font-semibold text-[#FACC15] uppercase tracking-wide mb-3">Dica da plataforma</p>
+              <h3 className="text-2xl font-bold leading-snug mb-3">
                 Compartilhe o link da sua loja no Instagram
               </h3>
-              <p className="mt-2 text-sm text-indigo-100 leading-relaxed">
+              <p className="text-base text-white/90 leading-relaxed">
                 Coloque o link da loja na bio do seu perfil e nas stories para converter seguidores em clientes.
               </p>
             </div>
             <a
               href="/painel/loja"
-              className="mt-6 inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 transition-colors text-sm font-medium text-white px-4 py-2 rounded-lg w-fit"
+              className="mt-6 inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 transition-colors text-sm font-semibold text-white px-5 py-3 rounded-lg w-fit shadow-md"
             >
               Ver dados da loja
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">

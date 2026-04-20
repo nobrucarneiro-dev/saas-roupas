@@ -119,14 +119,14 @@ class LojaPublicaController extends Controller
 
         return response()->json([
             'data' => [
-                'produto' => [
-                    'id' => $produto->id,
-                    'name' => $produto->name,
-                    'slug' => $produto->slug,
-                    'price' => (float) $produto->price,
-                    'images' => $produto->images ?? [],
-                    'stock' => $produto->stock,
-                ],
+                'id' => $produto->id,
+                'name' => $produto->name,
+                'slug' => $produto->slug,
+                'price' => (float) $produto->price,
+                'description' => $produto->description,
+                'images' => $produto->images ?? [],
+                'sizes' => $produto->sizes ?? [],
+                'stock' => $produto->stock,
                 'whatsapp_link' => $whatsappLink,
             ],
             'message' => 'Produto carregado com sucesso.',
@@ -164,6 +164,18 @@ class LojaPublicaController extends Controller
             ], 422);
         }
 
+        // Validar estoque antes de criar pedido
+        foreach ($items as $item) {
+            $product = $products->get($item['product_id']);
+            if ($product->stock < $item['quantity']) {
+                return response()->json([
+                    'data' => null,
+                    'message' => "O produto \"{$product->name}\" não possui estoque suficiente. Disponível: {$product->stock}.",
+                    'status' => 422,
+                ], 422);
+            }
+        }
+
         $order = DB::transaction(function () use ($request, $tenant, $items, $products) {
             $total = 0.0;
 
@@ -186,6 +198,9 @@ class LojaPublicaController extends Controller
                     'price' => $product->price,
                     'quantity' => (int) $item['quantity'],
                 ]);
+
+                // Decrementar estoque
+                $product->decrement('stock', (int) $item['quantity']);
             }
 
             $order->update(['total' => $total]);

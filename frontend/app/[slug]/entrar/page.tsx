@@ -162,7 +162,7 @@ export default function EntrarPage() {
                     value={emailLogin}
                     onChange={(e) => setEmailLogin(e.target.value)}
                     required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="seu@email.com"
                   />
                 </div>
@@ -177,7 +177,7 @@ export default function EntrarPage() {
                     value={senhaLogin}
                     onChange={(e) => setSenhaLogin(e.target.value)}
                     required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="••••••••"
                   />
                 </div>
@@ -202,7 +202,7 @@ export default function EntrarPage() {
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
                     required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="Seu nome"
                   />
                 </div>
@@ -217,7 +217,7 @@ export default function EntrarPage() {
                     value={emailCadastro}
                     onChange={(e) => setEmailCadastro(e.target.value)}
                     required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="seu@email.com"
                   />
                 </div>
@@ -232,7 +232,7 @@ export default function EntrarPage() {
                     value={telefone}
                     onChange={(e) => setTelefone(e.target.value)}
                     required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="(11) 99999-9999"
                   />
                 </div>
@@ -248,7 +248,7 @@ export default function EntrarPage() {
                     onChange={(e) => setSenhaCadastro(e.target.value)}
                     required
                     minLength={8}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="Mínimo 8 caracteres"
                   />
                 </div>
@@ -264,7 +264,7 @@ export default function EntrarPage() {
                     onChange={(e) => setSenhaConfirmacao(e.target.value)}
                     required
                     minLength={8}
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="Repita a senha"
                   />
                 </div>

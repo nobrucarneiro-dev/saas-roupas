@@ -8,7 +8,7 @@ export type SubscriptionPlan = 'basic' | 'plus';
 
 export type SubscriptionStatus = 'active' | 'inactive' | 'trial';
 
-export type OrderStatus = 'new' | 'paid' | 'shipped' | 'delivered';
+export type OrderStatus = 'new' | 'paid' | 'shipped' | 'delivered' | 'cancelled';
 
 export type ProductEventAction =
   | 'view'
@@ -40,6 +40,13 @@ export interface Tenant {
   active: boolean;
   created_at: string;
   subscription?: Subscription;
+  
+  // Configurações de frete
+  shipping_origin_cep?: string;
+  shipping_default_weight?: number;
+  shipping_default_height?: number;
+  shipping_default_width?: number;
+  shipping_default_length?: number;
 }
 
 export interface Subscription {
@@ -75,6 +82,22 @@ export interface Order {
   total: number;
   items?: OrderItem[];
   created_at: string;
+  
+  // Dados de frete
+  shipping_method?: string;
+  shipping_service?: string;
+  shipping_cost?: number;
+  shipping_delivery_days?: number;
+  shipping_company?: string;
+  
+  // Endereço de entrega
+  shipping_cep?: string;
+  shipping_rua?: string;
+  shipping_numero?: string;
+  shipping_complemento?: string;
+  shipping_bairro?: string;
+  shipping_cidade?: string;
+  shipping_estado?: string;
 }
 
 export interface OrderItem {
@@ -246,6 +269,29 @@ export interface ReviewForm {
   product_id?: string;
   rating: number;
   comment?: string;
+}
+
+// ─── Frete ────────────────────────────────────────────────────────────────────
+
+export interface ShippingOption {
+  id: number;
+  name: string;
+  company: string;
+  price: number;
+  delivery_time: number;
+  custom_delivery_time: number;
+  delivery_range: {
+    min: number;
+    max: number;
+  };
+}
+
+export interface ShippingData {
+  method?: string;
+  service?: string;
+  cost?: number;
+  delivery_days?: number;
+  company?: string;
 }
 
 // ─── Analytics e métricas ─────────────────────────────────────────────────────

@@ -5,9 +5,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { useCarrinho } from '@/hooks/useCarrinho';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import { criarPreferenciaMercadoPago, buscarCep, type Endereco } from '@/services/checkout';
-import type { Tenant } from '@/types';
+import type { Tenant, ShippingOption } from '@/types';
 import { getInfoLoja } from '@/services/lojaPublica';
 import { formatBRL, toFloat, formatCEP } from '@/lib/formatters';
+import ShippingCalculator from '@/components/loja/ShippingCalculator';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -53,6 +54,9 @@ export default function CheckoutPage() {
 
   const [processandoPagamento, setProcessandoPagamento] = useState(false);
   const [erro, setErro] = useState('');
+
+  // Frete
+  const [freteSelecionado, setFreteSelecionado] = useState<ShippingOption | null>(null);
 
   // Carregar loja
   useEffect(() => {
@@ -119,6 +123,11 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (!freteSelecionado) {
+      setErro('Selecione uma opção de frete para continuar.');
+      return;
+    }
+
     if (items.length === 0) {
       setErro('Seu carrinho está vazio.');
       return;
@@ -132,6 +141,22 @@ export default function CheckoutPage() {
           product_id: item.product_id,
           quantity: item.quantity,
         })),
+        
+        // Dados de frete
+        shipping_method: freteSelecionado.name,
+        shipping_service: freteSelecionado.name,
+        shipping_cost: freteSelecionado.price,
+        shipping_delivery_days: freteSelecionado.delivery_time,
+        shipping_company: freteSelecionado.company,
+        
+        // Endereço de entrega
+        shipping_cep: cep,
+        shipping_rua: rua,
+        shipping_numero: numero,
+        shipping_complemento: complemento,
+        shipping_bairro: bairro,
+        shipping_cidade: cidade,
+        shipping_estado: estado,
       });
 
       // Salvar endereço e order_id no localStorage para recuperar depois
@@ -140,7 +165,6 @@ export default function CheckoutPage() {
       }));
       localStorage.setItem(`checkout_order_id_${lojaSlug}`, preferencia.order_id);
 
-      // NÃO limpar carrinho aqui - será limpo na página de sucesso
       window.location.href = preferencia.init_point;
     } catch (error: any) {
       setErro(error.response?.data?.message || 'Erro ao processar pagamento. Tente novamente.');
@@ -215,7 +239,7 @@ export default function CheckoutPage() {
                     }}
                     maxLength={9}
                     placeholder="00000-000"
-                    className="flex-1 px-4 py-2.5 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-gray-400"
+                    className="flex-1 px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                   />
                   <button
                     onClick={handleBuscarCep}
@@ -239,7 +263,7 @@ export default function CheckoutPage() {
                   value={rua}
                   onChange={(e) => setRua(e.target.value)}
                   required
-                  className="w-full px-4 py-2.5 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-gray-400"
+                  className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                 />
               </div>
 
@@ -255,7 +279,7 @@ export default function CheckoutPage() {
                     value={numero}
                     onChange={(e) => setNumero(e.target.value)}
                     required
-                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-gray-400"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                   />
                 </div>
                 <div>
@@ -268,7 +292,7 @@ export default function CheckoutPage() {
                     value={complemento}
                     onChange={(e) => setComplemento(e.target.value)}
                     placeholder="Opcional"
-                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-gray-400"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                   />
                 </div>
               </div>
@@ -284,7 +308,7 @@ export default function CheckoutPage() {
                   value={bairro}
                   onChange={(e) => setBairro(e.target.value)}
                   required
-                  className="w-full px-4 py-2.5 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-gray-400"
+                  className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                 />
               </div>
 
@@ -300,7 +324,7 @@ export default function CheckoutPage() {
                     value={cidade}
                     onChange={(e) => setCidade(e.target.value)}
                     required
-                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-gray-400"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                   />
                 </div>
                 <div>
@@ -315,11 +339,27 @@ export default function CheckoutPage() {
                     required
                     maxLength={2}
                     placeholder="SP"
-                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-gray-400 uppercase"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                   />
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Cálculo de frete */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <h2 className="text-lg font-bold text-gray-900 mb-4">Opções de entrega</h2>
+            
+            <ShippingCalculator
+              lojaSlug={lojaSlug}
+              items={items.map((item) => ({
+                product_id: item.product_id,
+                quantity: item.quantity,
+              }))}
+              cep={cep}
+              onShippingSelect={setFreteSelecionado}
+              selectedShipping={freteSelecionado}
+            />
           </div>
         </div>
 
@@ -347,17 +387,31 @@ export default function CheckoutPage() {
             </ul>
 
             {/* Total */}
-            <div className="border-t border-gray-200 pt-4 mb-6">
-              <div className="flex justify-between items-center">
+            <div className="border-t border-gray-200 pt-4 mb-6 space-y-2">
+              <div className="flex justify-between items-center text-sm">
+                <span className="font-medium text-gray-600">Subtotal</span>
+                <span className="font-semibold text-gray-900">{formatBRL(totalValor)}</span>
+              </div>
+              
+              {freteSelecionado && (
+                <div className="flex justify-between items-center text-sm">
+                  <span className="font-medium text-gray-600">Frete ({freteSelecionado.name})</span>
+                  <span className="font-semibold text-gray-900">{formatBRL(freteSelecionado.price)}</span>
+                </div>
+              )}
+              
+              <div className="flex justify-between items-center pt-2 border-t border-gray-100">
                 <span className="text-sm font-medium text-gray-600">Total</span>
-                <span className="text-2xl font-bold text-gray-900">{formatBRL(totalValor)}</span>
+                <span className="text-2xl font-bold text-gray-900">
+                  {formatBRL(totalValor + (freteSelecionado?.price || 0))}
+                </span>
               </div>
             </div>
 
             {/* Botão pagar */}
             <button
               onClick={handleFinalizarCompra}
-              disabled={processandoPagamento}
+              disabled={processandoPagamento || !freteSelecionado}
               className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-blue-600 hover:bg-blue-700 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
             >
               <IconCreditCard className="size-6" />

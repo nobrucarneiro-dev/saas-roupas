@@ -19,7 +19,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>SaaS Brás</h1>
+            <h1>Feirafy</h1>
         </div>
         <div class="body">
             <p>Olá!</p>
@@ -36,7 +36,7 @@
             </p>
         </div>
         <div class="footer">
-            &copy; {{ date('Y') }} SaaS Brás — Plataforma para lojistas
+            &copy; {{ date('Y') }} Feirafy — A Feira da Madrugada agora online
         </div>
     </div>
 </body>

@@ -121,7 +121,7 @@ export default function CadastroWizard() {
   const inputClass = (hasError: boolean, disabled: boolean) =>
     [
       'w-full px-3 py-2 border rounded-lg text-sm transition-colors',
-      'focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500',
+      'focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500',
       hasError ? 'border-red-400 bg-red-50 text-gray-900' : 'border-gray-300 bg-white text-gray-900',
       disabled ? 'opacity-60 cursor-not-allowed' : '',
     ].join(' ');
@@ -141,17 +141,17 @@ export default function CadastroWizard() {
           {STEPS.map((s) => (
             <span
               key={s.id}
-              className={s.id <= step ? 'text-indigo-600' : ''}
+              className={s.id <= step ? 'text-orange-600' : ''}
             >
               {s.short}
             </span>
           ))}
         </div>
-        <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-indigo-600 rounded-full transition-all duration-300"
-            style={{ width: `${(step / 3) * 100}%` }}
-          />
+          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-orange-500 rounded-full transition-all duration-300"
+              style={{ width: `${(step / 3) * 100}%` }}
+            />
         </div>
       </div>
 
@@ -327,7 +327,7 @@ export default function CadastroWizard() {
               className={[
                 'block p-4 rounded-xl border-2 cursor-pointer transition-all',
                 form.plan === 'basic'
-                  ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-600/20'
+                  ? 'border-orange-600 bg-orange-50 ring-2 ring-orange-600/20'
                   : 'border-gray-200 bg-white hover:border-gray-300',
               ].join(' ')}
             >
@@ -346,11 +346,11 @@ export default function CadastroWizard() {
                   <p className="text-sm text-gray-600 mt-1">
                     Trial de 14 dias grátis. Até 50 produtos.
                   </p>
-                  <p className="text-lg font-bold text-indigo-600 mt-2">Grátis</p>
+                  <p className="text-lg font-bold text-orange-600 mt-2">Grátis</p>
                 </div>
-                <span className="shrink-0 w-5 h-5 rounded-full border-2 border-indigo-600 flex items-center justify-center">
+                <span className="shrink-0 w-5 h-5 rounded-full border-2 border-orange-600 flex items-center justify-center">
                   {form.plan === 'basic' && (
-                    <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                    <span className="w-2 h-2 rounded-full bg-orange-600" />
                   )}
                 </span>
               </div>
@@ -392,8 +392,8 @@ export default function CadastroWizard() {
           className={[
             'flex-1 py-2.5 px-4 text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2',
             step < 3
-              ? 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white disabled:opacity-60 disabled:cursor-not-allowed'
-              : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white disabled:opacity-60 disabled:cursor-not-allowed',
+              ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white disabled:opacity-60 disabled:cursor-not-allowed'
+              : 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white disabled:opacity-60 disabled:cursor-not-allowed',
           ].join(' ')}
         >
           {loading ? (
@@ -411,7 +411,7 @@ export default function CadastroWizard() {
 
       <p className="text-center text-sm text-gray-500">
         Já tem conta?{' '}
-        <a href="/login" className="text-indigo-600 hover:text-indigo-700 hover:underline">
+        <a href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
           Entrar
         </a>
       </p>

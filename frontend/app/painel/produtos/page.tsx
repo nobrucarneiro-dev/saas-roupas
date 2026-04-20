@@ -90,14 +90,14 @@ function SkeletonRow() {
 function StatusBadge({ active }: { active: boolean }) {
   if (active) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+        <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
         Ativo
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-500 border border-gray-200">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
       <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
       Inativo
     </span>
@@ -182,8 +182,8 @@ function Paginacao({ meta, onPage }: PaginacaoProps) {
               onClick={() => onPage(p as number)}
               className={`min-w-[36px] h-9 px-2 rounded-lg text-sm font-medium transition-colors ${
                 p === current_page
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
+                  ? 'bg-orange-500 text-white'
+                  : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'
               }`}
             >
               {p}
@@ -250,16 +250,16 @@ function ConfirmModal({ message, onConfirm, onCancel, loading, danger }: Confirm
 function EstadoVazio() {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center px-6">
-      <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mb-4">
+      <div className="w-16 h-16 bg-orange-50 rounded-2xl flex items-center justify-center mb-4">
         <IconCube />
       </div>
       <h3 className="text-base font-semibold text-gray-900">Nenhum produto cadastrado</h3>
       <p className="mt-1 text-sm text-gray-500 max-w-xs">
-        Comece adicionando seu primeiro produto ao catálogo da loja.
+        Adicione seu primeiro produto e comece a vender
       </p>
       <Link
         href="/painel/produtos/novo"
-        className="mt-6 inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors"
+        className="mt-6 inline-flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium rounded-lg transition-colors"
       >
         <IconPlus />
         Adicionar produto
@@ -281,7 +281,7 @@ function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: Produt
   const isLoading = actionLoading === produto.id;
 
   return (
-    <tr className="hover:bg-gray-50 transition-colors">
+    <tr className="hover:bg-orange-50 transition-colors">
       <td className="px-6 py-4">
         <div className="flex items-center gap-3">
           <ProductThumb images={produto.images} name={produto.name} />
@@ -291,7 +291,7 @@ function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: Produt
           </div>
         </div>
       </td>
-      <td className="px-6 py-4 text-sm text-gray-700 font-medium whitespace-nowrap">
+      <td className="px-6 py-4 text-sm font-semibold text-gray-900 whitespace-nowrap">
         {formatCurrency(produto.price)}
       </td>
       <td className="px-6 py-4 text-sm text-gray-600 whitespace-nowrap">
@@ -304,7 +304,7 @@ function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: Produt
         <div className="flex items-center gap-2">
           <Link
             href={`/painel/produtos/${produto.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 hover:text-orange-600 rounded-lg transition-colors"
           >
             <IconPencil />
             Editar
@@ -315,8 +315,8 @@ function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: Produt
             disabled={isLoading}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 ${
               produto.active
-                ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
-                : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
+                ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
+                : 'text-green-700 bg-green-50 hover:bg-green-100'
             }`}
           >
             {isLoading ? '...' : produto.active ? 'Desativar' : 'Ativar'}
@@ -325,7 +325,7 @@ function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: Produt
           <button
             onClick={() => onDeletar(produto)}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 hover:text-red-500 rounded-lg transition-colors disabled:opacity-50"
           >
             <IconTrash />
             Excluir
@@ -445,17 +445,24 @@ export default function ProdutosPage() {
         {/* Cabeçalho */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Produtos</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-gray-900">Produtos</h1>
+              {meta && (
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
+                  {meta.total} produto{meta.total !== 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
             <p className="mt-1 text-sm text-gray-500">
-              {meta ? `${meta.total} produto${meta.total !== 1 ? 's' : ''} no catálogo` : 'Gerencie seu catálogo de produtos'}
+              {meta ? 'Gerencie seu catálogo de produtos' : 'Carregando...'}
             </p>
           </div>
           <Link
             href="/painel/produtos/novo"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium rounded-lg transition-colors shadow-sm self-start sm:self-auto"
           >
             <IconPlus />
-            Novo produto
+            Adicionar produto
           </Link>
         </div>
 

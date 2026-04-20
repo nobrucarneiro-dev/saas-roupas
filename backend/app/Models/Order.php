@@ -22,13 +22,30 @@ class Order extends Model
         'customer_phone',
         'status',
         'total',
+        
+        // Dados de frete
+        'shipping_method',
+        'shipping_service',
+        'shipping_cost',
+        'shipping_delivery_days',
+        'shipping_company',
+        
+        // Endereço de entrega
+        'shipping_cep',
+        'shipping_rua',
+        'shipping_numero',
+        'shipping_complemento',
+        'shipping_bairro',
+        'shipping_cidade',
+        'shipping_estado',
     ];
 
     protected function casts(): array
     {
         return [
-            'total'      => 'decimal:2',
-            'created_at' => 'datetime',
+            'total'          => 'decimal:2',
+            'shipping_cost'  => 'decimal:2',
+            'created_at'     => 'datetime',
         ];
     }
 

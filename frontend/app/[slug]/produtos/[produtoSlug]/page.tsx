@@ -167,7 +167,7 @@ function Galeria({ images, nome }: { images: string[]; nome: string }) {
               aria-label={`Ver imagem ${i + 1}`}
               className={`flex-shrink-0 size-20 rounded-xl overflow-hidden border-2 transition-all duration-200 ${
                 i === indice
-                  ? 'border-indigo-500 shadow-md scale-105'
+                  ? 'border-orange-500 shadow-md scale-105'
                   : 'border-transparent hover:border-gray-300 opacity-70 hover:opacity-100'
               }`}
             >
@@ -203,7 +203,7 @@ function SeletorTamanho({
         <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
           Tamanho
           {selecionado ? (
-            <span className="ml-2 normal-case font-bold text-indigo-600">
+            <span className="ml-2 normal-case font-bold text-orange-600">
               — {selecionado}
             </span>
           ) : (
@@ -222,8 +222,8 @@ function SeletorTamanho({
             onClick={() => onChange(size)}
             className={`min-w-[3rem] h-11 px-3.5 rounded-xl text-sm font-bold border-2 transition-all duration-150 ${
               selecionado === size
-                ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm scale-105'
-                : 'bg-white border-gray-200 text-gray-700 hover:border-indigo-400 hover:text-indigo-600 hover:scale-105'
+                ? 'bg-orange-500 border-orange-500 text-white shadow-sm scale-105'
+                : 'bg-white border-gray-200 text-gray-700 hover:border-orange-400 hover:text-orange-600 hover:scale-105'
             }`}
           >
             {size}
@@ -385,7 +385,7 @@ function BarraAcaoMobile({
     <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-4 py-3 flex gap-2.5 lg:hidden safe-area-pb shadow-2xl">
       <button
         onClick={onAddCart}
-        className="flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-all active:scale-[0.97]"
+        className="flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-bold bg-orange-500 hover:bg-orange-600 text-white rounded-xl transition-all active:scale-[0.97]"
       >
         <IconCart className="size-4" />
         Carrinho
@@ -393,7 +393,7 @@ function BarraAcaoMobile({
       {loja?.whatsapp ? (
         <button
           onClick={onWhatsApp}
-          className="flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-bold bg-[#25D366] hover:bg-[#1ebe5d] text-white rounded-xl transition-all active:scale-[0.97]"
+          className="flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-bold bg-green-500 hover:bg-green-600 text-white rounded-xl transition-all active:scale-[0.97]"
         >
           <IconWhatsApp className="size-4" />
           WhatsApp
@@ -544,11 +544,11 @@ export default function ProdutoPublicoPage() {
 
         {/* Breadcrumb */}
         <nav className="flex items-center gap-1 text-sm text-gray-500 mb-8">
-          <Link href={`/${lojaSlug}`} className="hover:text-indigo-600 transition-colors">
+          <Link href={`/${lojaSlug}`} className="hover:text-orange-600 transition-colors">
             Início
           </Link>
           <span className="mx-1 text-gray-300">/</span>
-          <Link href={`/${lojaSlug}/produtos`} className="hover:text-indigo-600 transition-colors">
+          <Link href={`/${lojaSlug}/produtos`} className="hover:text-orange-600 transition-colors">
             Catálogo
           </Link>
           {!loading && produto && (
@@ -578,7 +578,7 @@ export default function ProdutoPublicoPage() {
                   {produto.name}
                 </h1>
                 <div className="mt-4 flex items-end gap-3 flex-wrap">
-                  <span className="text-4xl font-black text-indigo-600">
+                  <span className="text-4xl font-black text-orange-600">
                     {formatBRL(produto.price)}
                   </span>
                   {quantidade > 1 && (
@@ -650,7 +650,7 @@ export default function ProdutoPublicoPage() {
                 <div className="hidden lg:flex flex-col gap-3 pt-1">
                   <button
                     onClick={handleAdicionarCarrinho}
-                    className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 text-base font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 active:scale-[0.98]"
+                    className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 text-base font-bold bg-orange-500 hover:bg-orange-600 text-white rounded-2xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98]"
                   >
                     <IconCart className="size-5" />
                     Adicionar ao carrinho
@@ -659,7 +659,7 @@ export default function ProdutoPublicoPage() {
                   {loja?.whatsapp ? (
                     <button
                       onClick={handleWhatsAppClick}
-                      className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-[#25D366] hover:bg-[#1ebe5d] text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200 active:scale-[0.98]"
+                      className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-green-500 hover:bg-green-600 text-white rounded-2xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98]"
                     >
                       <IconWhatsApp className="size-6" />
                       Comprar via WhatsApp
@@ -685,7 +685,7 @@ export default function ProdutoPublicoPage() {
               {/* Voltar ao catálogo */}
               <Link
                 href={`/${lojaSlug}/produtos`}
-                className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-indigo-600 transition-colors group w-fit"
+                className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-orange-600 transition-colors group w-fit"
               >
                 <IconChevronLeft className="size-4 group-hover:-translate-x-0.5 transition-transform" />
                 Voltar ao catálogo

@@ -14,7 +14,7 @@ return new class extends Migration
             $table->foreign('tenant_id')->references('id')->on('tenants')->onDelete('cascade');
             $table->string('customer_name');
             $table->string('customer_phone');
-            $table->enum('status', ['new', 'paid', 'shipped', 'delivered'])->default('new');
+            $table->enum('status', ['new', 'paid', 'shipped', 'delivered', 'cancelled'])->default('new');
             $table->decimal('total', 10, 2);
             $table->timestamps();
         });

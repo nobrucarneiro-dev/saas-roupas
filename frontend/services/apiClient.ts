@@ -37,7 +37,28 @@ apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error: AxiosError) => {
     if (error.response?.status === 401 && typeof window !== 'undefined') {
-      window.location.href = '/login';
+      const currentPath = window.location.pathname;
+      
+      // Não redirecionar se já estiver em páginas de auth
+      const isAuthPage = currentPath.includes('/login') || 
+                        currentPath.includes('/entrar') || 
+                        currentPath.includes('/cadastro') ||
+                        currentPath.includes('/esqueci-senha') ||
+                        currentPath.includes('/resetar-senha') ||
+                        currentPath.includes('/verificar-email');
+      
+      // Não redirecionar se estiver em rotas públicas da loja (que não começam com /painel, /admin, /login, /cadastro)
+      const isPublicStorePage = !currentPath.startsWith('/painel') && 
+                                !currentPath.startsWith('/admin') && 
+                                !currentPath.startsWith('/login') && 
+                                !currentPath.startsWith('/cadastro') &&
+                                !currentPath.startsWith('/esqueci-senha') &&
+                                !currentPath.startsWith('/resetar-senha') &&
+                                !currentPath.startsWith('/convite');
+      
+      if (!isAuthPage && !isPublicStorePage) {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(error);
   },

@@ -36,27 +36,33 @@ interface StatusConfig {
 const STATUS_CONFIG: Record<OrderStatus, StatusConfig> = {
   new: {
     label: 'Novo',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200',
-    dot: 'bg-blue-500',
+    badge: 'bg-orange-50 text-orange-700',
+    dot: 'bg-orange-500',
     step: 0,
   },
   paid: {
     label: 'Pago',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
+    badge: 'bg-green-50 text-green-700',
+    dot: 'bg-green-500',
     step: 1,
   },
   shipped: {
     label: 'Enviado',
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
+    badge: 'bg-blue-50 text-blue-700',
+    dot: 'bg-blue-500',
     step: 2,
   },
   delivered: {
     label: 'Entregue',
-    badge: 'bg-gray-100 text-gray-600 border-gray-200',
+    badge: 'bg-gray-100 text-gray-600',
     dot: 'bg-gray-400',
     step: 3,
+  },
+  cancelled: {
+    label: 'Cancelado',
+    badge: 'bg-red-50 text-red-700',
+    dot: 'bg-red-500',
+    step: -1,
   },
 };
 
@@ -161,8 +167,16 @@ function SkeletonDetalhe() {
 
 function StatusBadge({ status }: { status: OrderStatus }) {
   const config = STATUS_CONFIG[status];
+  if (!config) {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600">
+        <span className="w-2 h-2 rounded-full bg-gray-400" />
+        Desconhecido
+      </span>
+    );
+  }
   return (
-    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border ${config.badge}`}>
+    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium ${config.badge}`}>
       <span className={`w-2 h-2 rounded-full ${config.dot}`} />
       {config.label}
     </span>
@@ -258,7 +272,7 @@ function PainelStatus({ pedido, saving, onUpdate }: PainelStatusProps) {
         value={selecionado}
         onChange={(e) => setSelecionado(e.target.value as OrderStatus)}
         disabled={saving}
-        className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {STATUS_SEQUENCE.map((s) => (
           <option key={s} value={s}>
@@ -271,7 +285,7 @@ function PainelStatus({ pedido, saving, onUpdate }: PainelStatusProps) {
         <button
           onClick={() => onUpdate(selecionado)}
           disabled={saving}
-          className="w-full px-4 py-2.5 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center justify-center gap-2"
+          className="w-full px-4 py-2.5 text-sm font-medium text-white bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center justify-center gap-2"
         >
           {saving ? (
             <>
@@ -367,7 +381,7 @@ export default function DetalhePedidoPage() {
       <div className="space-y-6">
         <Link
           href="/painel/pedidos"
-          className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 transition-colors"
+          className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-orange-600 transition-colors"
         >
           <IconArrowLeft />
           Voltar para pedidos
@@ -397,7 +411,7 @@ export default function DetalhePedidoPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/painel/pedidos"
-            className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-900 transition-colors"
+            className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-orange-600 transition-colors"
           >
             <IconArrowLeft />
             Pedidos
@@ -505,7 +519,7 @@ export default function DetalhePedidoPage() {
                   href={whatsappLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#25D366] hover:bg-[#1fba5a] rounded-lg transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-green-500 hover:bg-green-600 rounded-lg transition-colors"
                 >
                   <IconWhatsApp />
                   Abrir conversa
@@ -531,7 +545,7 @@ export default function DetalhePedidoPage() {
                 <button
                   onClick={handleGerarLinkPagamento}
                   disabled={checkoutLoading}
-                  className="mt-3 w-full px-4 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center justify-center gap-2"
+                  className="mt-3 w-full px-4 py-2.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors inline-flex items-center justify-center gap-2"
                 >
                   {checkoutLoading ? (
                     <>

@@ -77,7 +77,7 @@ export default function EsqueciSenhaForm() {
               setFormState('idle');
               setEmail('');
             }}
-            className="text-indigo-600 hover:text-indigo-700 hover:underline"
+            className="text-orange-600 hover:text-orange-700 hover:underline"
           >
             Tentar novamente
           </button>
@@ -138,7 +138,7 @@ export default function EsqueciSenhaForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="w-full py-2.5 px-4 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {loading ? (
             <>
@@ -153,7 +153,7 @@ export default function EsqueciSenhaForm() {
 
       <p className="text-center text-sm text-gray-500">
         Lembrou a senha?{' '}
-        <a href="/login" className="text-indigo-600 hover:text-indigo-700 hover:underline">
+        <a href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
           Voltar ao login
         </a>
       </p>

@@ -33,23 +33,28 @@ interface StatusConfig {
 const STATUS_CONFIG: Record<OrderStatus, StatusConfig> = {
   new: {
     label: 'Novo',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200',
-    dot: 'bg-blue-500',
+    badge: 'bg-orange-50 text-orange-700',
+    dot: 'bg-orange-500',
   },
   paid: {
     label: 'Pago',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
+    badge: 'bg-green-50 text-green-700',
+    dot: 'bg-green-500',
   },
   shipped: {
     label: 'Enviado',
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
+    badge: 'bg-blue-50 text-blue-700',
+    dot: 'bg-blue-500',
   },
   delivered: {
     label: 'Entregue',
-    badge: 'bg-gray-100 text-gray-600 border-gray-200',
+    badge: 'bg-gray-100 text-gray-600',
     dot: 'bg-gray-400',
+  },
+  cancelled: {
+    label: 'Cancelado',
+    badge: 'bg-red-50 text-red-700',
+    dot: 'bg-red-500',
   },
 };
 
@@ -132,8 +137,16 @@ function SkeletonRow() {
 
 function StatusBadge({ status }: { status: OrderStatus }) {
   const config = STATUS_CONFIG[status];
+  if (!config) {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+        <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+        Desconhecido
+      </span>
+    );
+  }
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${config.badge}`}>
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${config.badge}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${config.dot}`} />
       {config.label}
     </span>
@@ -194,8 +207,8 @@ function Paginacao({ meta, onPage }: PaginacaoProps) {
               onClick={() => onPage(p as number)}
               className={`min-w-[36px] h-9 px-2 rounded-lg text-sm font-medium transition-colors ${
                 p === current_page
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
+                  ? 'bg-orange-500 text-white'
+                  : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'
               }`}
             >
               {p}
@@ -229,7 +242,7 @@ function StatusSelect({ pedido, onUpdate, loading }: StatusSelectProps) {
 
   if (!nextStatus) {
     return (
-      <span className="text-xs text-gray-400 italic">Entregue</span>
+      <span className="text-xs text-gray-400 italic">Finalizado</span>
     );
   }
 
@@ -239,14 +252,14 @@ function StatusSelect({ pedido, onUpdate, loading }: StatusSelectProps) {
     <button
       onClick={() => onUpdate(pedido, nextStatus)}
       disabled={loading}
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors disabled:opacity-50 ${nextConfig.badge}`}
+      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 hover:opacity-80 ${nextConfig.badge}`}
     >
       {loading ? (
         <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
       ) : (
         <IconChevronDown />
       )}
-      {loading ? 'Salvando...' : `Marcar como ${nextConfig.label}`}
+      {loading ? 'Salvando...' : `→ ${nextConfig.label}`}
     </button>
   );
 }
@@ -256,7 +269,7 @@ function StatusSelect({ pedido, onUpdate, loading }: StatusSelectProps) {
 function EstadoVazio({ filtroAtivo }: { filtroAtivo: boolean }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center px-6">
-      <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mb-4">
+      <div className="w-16 h-16 bg-orange-50 rounded-2xl flex items-center justify-center mb-4">
         <IconShoppingBag />
       </div>
       <h3 className="text-base font-semibold text-gray-900">
@@ -283,7 +296,7 @@ function PedidoRow({ pedido, onUpdateStatus, actionLoading }: PedidoRowProps) {
   const isLoading = actionLoading === pedido.id;
 
   return (
-    <tr className="hover:bg-gray-50 transition-colors">
+    <tr className="hover:bg-orange-50 transition-colors">
       <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap font-mono">
         #{pedido.id.slice(0, 8).toUpperCase()}
       </td>
@@ -304,7 +317,7 @@ function PedidoRow({ pedido, onUpdateStatus, actionLoading }: PedidoRowProps) {
         <div className="flex items-center gap-2">
           <Link
             href={`/painel/pedidos/${pedido.id}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 hover:text-orange-600 rounded-lg transition-colors"
           >
             <IconEye />
             Ver

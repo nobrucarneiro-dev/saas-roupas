@@ -38,32 +38,44 @@ interface CartFloatProps {
 export default function CartFloat({ lojaSlug, tenant }: CartFloatProps) {
   const { totalItens } = useCarrinho(lojaSlug);
   const [drawerAberto, setDrawerAberto] = useState(false);
-  const [forceUpdate, setForceUpdate] = useState(0);
+  const [itemsCount, setItemsCount] = useState(0);
+
+  // Sincronizar com o hook
+  useEffect(() => {
+    setItemsCount(totalItens);
+  }, [totalItens]);
 
   // Forçar atualização quando o carrinho mudar
   useEffect(() => {
     const handleCarrinhoChange = () => {
-      setForceUpdate((prev) => prev + 1);
+      // Ler do localStorage para forçar atualização
+      if (typeof window !== 'undefined') {
+        const chave = `carrinho_${lojaSlug}`;
+        const raw = localStorage.getItem(chave);
+        const items = raw ? JSON.parse(raw) : [];
+        const total = items.reduce((acc: number, i: any) => acc + (i.quantity || 0), 0);
+        setItemsCount(total);
+      }
     };
 
     window.addEventListener('carrinhoAtualizado', handleCarrinhoChange);
     return () => window.removeEventListener('carrinhoAtualizado', handleCarrinhoChange);
-  }, []);
+  }, [lojaSlug]);
 
-  if (totalItens === 0) return null;
+  if (itemsCount === 0) return null;
 
   return (
     <>
       {/* Botão flutuante */}
       <button
         onClick={() => setDrawerAberto(true)}
-        aria-label={`Carrinho — ${totalItens} ${totalItens === 1 ? 'item' : 'itens'}`}
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm px-4 py-3 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-200"
+        aria-label={`Carrinho — ${itemsCount} ${itemsCount === 1 ? 'item' : 'itens'}`}
+        className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-sm px-4 py-3 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-200"
       >
         <span className="relative">
           <IconCart className="size-5" />
-          <span className="absolute -top-2 -right-2 min-w-[1.1rem] h-[1.1rem] flex items-center justify-center bg-rose-500 text-white text-[10px] font-black rounded-full px-0.5 leading-none">
-            {totalItens > 99 ? '99+' : totalItens}
+          <span className="absolute -top-2 -right-2 min-w-[1.1rem] h-[1.1rem] flex items-center justify-center bg-purple-600 text-white text-[10px] font-black rounded-full px-0.5 leading-none">
+            {itemsCount > 99 ? '99+' : itemsCount}
           </span>
         </span>
         <span className="hidden sm:inline">Carrinho</span>

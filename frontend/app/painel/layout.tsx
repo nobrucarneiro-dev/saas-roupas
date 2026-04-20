@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { User, Role } from '@/types';
 import { getMe, logout as doLogout } from '@/services/auth';
+import { Logo } from '@/components/Logo';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -172,12 +173,7 @@ function Sidebar({ user, onLogout, onClose }: SidebarProps) {
     <div className="flex flex-col h-full bg-white border-r border-gray-200">
       {/* Brand */}
       <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
-            <span className="text-white font-bold text-sm">S</span>
-          </div>
-          <span className="font-semibold text-gray-900">SaaS Brás</span>
-        </div>
+        <Logo variant="dark" size="sm" />
         {onClose && (
           <button
             onClick={onClose}
@@ -199,15 +195,15 @@ function Sidebar({ user, onLogout, onClose }: SidebarProps) {
               href={item.href}
               onClick={onClose}
               className={`
-                flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
+                flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150
                 ${
                   active
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                    ? 'bg-orange-100 text-orange-700 font-semibold border-l-3 border-orange-500'
+                    : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'
                 }
               `}
             >
-              <span className={active ? 'text-indigo-600' : 'text-gray-400'}>
+              <span className={active ? 'text-orange-600' : 'text-gray-400'}>
                 {item.icon}
               </span>
               {item.label}
@@ -219,8 +215,8 @@ function Sidebar({ user, onLogout, onClose }: SidebarProps) {
       {/* User info + logout */}
       <div className="px-4 py-4 border-t border-gray-100">
         <div className="flex items-center gap-3 mb-3 px-2">
-          <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center flex-shrink-0">
-            <span className="text-indigo-700 font-semibold text-sm">
+          <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
+            <span className="text-white font-semibold text-sm">
               {user.name.charAt(0).toUpperCase()}
             </span>
           </div>
@@ -232,7 +228,7 @@ function Sidebar({ user, onLogout, onClose }: SidebarProps) {
 
         <button
           onClick={onLogout}
-          className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-red-50 hover:text-red-700 transition-colors"
+          className="flex items-center gap-3 w-full px-3 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-red-50 hover:text-red-500 transition-colors"
         >
           <IconArrowRightOnRectangle />
           Sair
@@ -248,7 +244,7 @@ function FullPageSpinner() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="flex flex-col items-center gap-3">
-        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
         <p className="text-sm text-gray-500">Carregando...</p>
       </div>
     </div>
@@ -330,12 +326,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
             >
               <IconBars3 />
             </button>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 bg-indigo-600 rounded-md flex items-center justify-center">
-                <span className="text-white font-bold text-xs">S</span>
-              </div>
-              <span className="font-semibold text-gray-900 text-sm">SaaS Brás</span>
-            </div>
+            <Logo variant="dark" size="sm" />
           </div>
         </header>
 

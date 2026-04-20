@@ -36,8 +36,11 @@ function salvarCarrinho(lojaSlug: string, items: CarrinhoItem[]): void {
   try {
     localStorage.setItem(chaveStorage(lojaSlug), JSON.stringify(items));
     // Disparar evento customizado para atualizar o CartFloat
+    // Usar setTimeout para adiar até depois do ciclo de render atual
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('carrinhoAtualizado'));
+      setTimeout(() => {
+        window.dispatchEvent(new Event('carrinhoAtualizado'));
+      }, 0);
     }
   } catch {
     // silencia erros de localStorage (modo privado, storage cheio, etc.)
@@ -47,7 +50,7 @@ function salvarCarrinho(lojaSlug: string, items: CarrinhoItem[]): void {
 export function useCarrinho(lojaSlug: string) {
   const [items, setItems] = useState<CarrinhoItem[]>([]);
 
-  useEffect(() => {
+  const carregarCarrinho = useCallback(() => {
     const carrinhoLido = lerCarrinho(lojaSlug);
     
     // Validar e limpar itens inválidos
@@ -75,6 +78,20 @@ export function useCarrinho(lojaSlug: string) {
     
     setItems(carrinhoValido);
   }, [lojaSlug]);
+
+  useEffect(() => {
+    carregarCarrinho();
+  }, [carregarCarrinho]);
+
+  // Ouvir evento de atualização do carrinho para sincronizar entre componentes
+  useEffect(() => {
+    const handleCarrinhoAtualizado = () => {
+      carregarCarrinho();
+    };
+
+    window.addEventListener('carrinhoAtualizado', handleCarrinhoAtualizado);
+    return () => window.removeEventListener('carrinhoAtualizado', handleCarrinhoAtualizado);
+  }, [carregarCarrinho]);
 
   const adicionarItem = useCallback(
     (novoItem: CarrinhoItem) => {

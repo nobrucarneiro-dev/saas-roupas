@@ -134,7 +134,7 @@ function ItemCarrinho({
           {item.size && <span>Tamanho: {item.size}</span>}
           <span>Qtd: {item.quantity}</span>
         </div>
-        <p className="mt-1.5 text-sm font-bold text-indigo-600">
+        <p className="mt-1.5 text-sm font-bold text-orange-600">
           {formatBRL(toFloat(item.product_price) * item.quantity)}
         </p>
         {item.quantity > 1 && (
@@ -174,7 +174,7 @@ function BotaoCheckoutPlus({ lojaSlug, disabled }: { lojaSlug: string; disabled:
     <button
       onClick={handleCheckout}
       disabled={disabled || loading}
-      className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-blue-600 hover:bg-blue-700 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
+      className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-orange-500 hover:bg-orange-600 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
     >
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-6">
         <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
@@ -344,7 +344,7 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
                 <button
                   onClick={handleEnviarWhatsApp}
                   disabled={isRegistrandoPedido}
-                  className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-[#25D366] hover:bg-[#1ebe5d] active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
+                  className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-green-500 hover:bg-green-600 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
                 >
                   <IconWhatsApp className="size-6 flex-shrink-0" />
                   {isRegistrandoPedido ? 'Registrando pedido...' : 'Enviar pedido via WhatsApp'}

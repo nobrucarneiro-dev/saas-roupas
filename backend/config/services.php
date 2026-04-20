@@ -40,6 +40,11 @@ return [
         'public_key' => env('MP_PUBLIC_KEY'),
     ],
 
+    'melhorenvio' => [
+        'token' => env('MELHOR_ENVIO_TOKEN'),
+        'sandbox' => env('MELHOR_ENVIO_SANDBOX', true),
+    ],
+
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
     ],

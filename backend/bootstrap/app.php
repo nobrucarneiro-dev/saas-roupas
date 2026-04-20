@@ -33,9 +33,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // Verifica se o usuário autenticado ainda está ativo a cada request
         $middleware->appendToGroup('api', \App\Http\Middleware\EnsureUserIsActive::class);
 
-        // Excluir webhook do Mercado Pago da verificação CSRF
+        // Excluir rotas públicas, webhooks e rotas de customer da verificação CSRF
         $middleware->validateCsrfTokens(except: [
             'api/webhook/mercadopago',
+            'api/*/eventos',
+            'api/*/pedidos',
+            'api/*/auth/registro',
+            'api/*/auth/login',
+            'api/*/auth/logout',
+            'api/*/checkout/*',
+            'api/*/minha-conta/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

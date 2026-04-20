@@ -22,13 +22,21 @@ class Tenant extends Model
         'logo',
         'active',
         'plan',
+        
+        // Configurações de frete
+        'shipping_origin_cep',
+        'shipping_default_weight',
+        'shipping_default_height',
+        'shipping_default_width',
+        'shipping_default_length',
     ];
 
     protected function casts(): array
     {
         return [
-            'active'     => 'boolean',
-            'created_at' => 'datetime',
+            'active'                    => 'boolean',
+            'shipping_default_weight'   => 'decimal:2',
+            'created_at'                => 'datetime',
         ];
     }
 
