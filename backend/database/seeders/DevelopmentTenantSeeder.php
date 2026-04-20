@@ -78,7 +78,7 @@ class DevelopmentTenantSeeder extends Seeder
             ['email' => $memberEmail],
             [
                 'tenant_id' => $tenant->id,
-                'name' => 'Funcionario(a) ' . $name,
+                'name' => 'Funcionário(a) ' . $name,
                 'password' => Hash::make('password'),
                 'role' => 'tenant_member',
                 'active' => true,
@@ -91,51 +91,57 @@ class DevelopmentTenantSeeder extends Seeder
 
     private function seedProductsAndOrders(Tenant $tenant): void
     {
+        // Limpar dados antigos
         OrderItem::query()->whereIn(
             'order_id',
             Order::query()->where('tenant_id', $tenant->id)->pluck('id')
         )->delete();
 
         Order::query()->where('tenant_id', $tenant->id)->delete();
-        Product::withTrashed()->where('tenant_id', $tenant->id)->forceDelete();
+
+        Product::withTrashed()
+            ->where('tenant_id', $tenant->id)
+            ->forceDelete();
 
         $products = collect();
 
+        // Criar produtos fixos
         for ($index = 1; $index <= 10; $index++) {
-            $productName = fake()->unique()->words(3, true);
+            $price = 29.90 + ($index * 5);
 
             $products->push(Product::create([
                 'tenant_id' => $tenant->id,
-                'name' => Str::title($productName),
-                'slug' => Str::slug($productName) . '-' . $index,
-                'price' => number_format(fake()->numberBetween(2990, 29990) / 100, 2, '.', ''),
-                'description' => fake()->sentence(),
+                'name' => "Produto {$index} - {$tenant->name}",
+                'slug' => Str::slug("produto-{$index}-{$tenant->slug}"),
+                'price' => number_format($price, 2, '.', ''),
+                'description' => "Descrição do produto {$index}",
                 'images' => [],
                 'sizes' => ['P', 'M', 'G'],
-                'stock' => fake()->numberBetween(1, 50),
+                'stock' => 10 + $index,
                 'active' => $index <= 5,
             ]));
         }
 
         $statuses = ['new', 'paid', 'shipped', 'delivered', 'paid'];
 
+        // Criar pedidos fixos
         for ($orderIndex = 0; $orderIndex < 5; $orderIndex++) {
             $order = Order::create([
                 'tenant_id' => $tenant->id,
-                'customer_name' => fake()->name(),
-                'customer_phone' => '55' . fake()->numerify('11#########'),
+                'customer_name' => "Cliente {$orderIndex}",
+                'customer_phone' => "55119999999{$orderIndex}",
                 'status' => $statuses[$orderIndex],
                 'total' => 0,
             ]);
 
-            $items = $products->random(fake()->numberBetween(1, 3));
-            $items = $items instanceof Product ? collect([$items]) : $items;
+            $items = $products->slice(0, ($orderIndex % 3) + 1);
 
             $total = 0;
 
             foreach ($items as $product) {
-                $quantity = fake()->numberBetween(1, 3);
+                $quantity = ($orderIndex % 3) + 1;
                 $lineTotal = (float) $product->price * $quantity;
+
                 $total += $lineTotal;
 
                 OrderItem::create([
