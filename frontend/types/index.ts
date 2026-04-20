@@ -137,7 +137,6 @@ export interface Customer {
   active?: boolean;
   email_verified_at?: string | null;
   created_at?: string;
-  token?: string;
 }
 
 export interface Review {

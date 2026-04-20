@@ -1,21 +1,6 @@
 import api from './api';
 import type { ApiResponse, Customer } from '@/types';
 
-const CUSTOMER_TOKEN_KEY = 'customer_token';
-
-export function getCustomerToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(CUSTOMER_TOKEN_KEY);
-}
-
-function setCustomerToken(token: string): void {
-  localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
-}
-
-function clearCustomerToken(): void {
-  localStorage.removeItem(CUSTOMER_TOKEN_KEY);
-}
-
 export interface CustomerLoginForm {
   email: string;
   password: string;
@@ -37,11 +22,7 @@ export async function customerLogin(
     `/api/${slug}/auth/login`,
     dados,
   );
-  const customer = response.data.data;
-  if (customer.token) {
-    setCustomerToken(customer.token);
-  }
-  return customer;
+  return response.data.data;
 }
 
 export async function customerRegistro(
@@ -52,16 +33,11 @@ export async function customerRegistro(
     `/api/${slug}/auth/registro`,
     dados,
   );
-  const customer = response.data.data;
-  if (customer.token) {
-    setCustomerToken(customer.token);
-  }
-  return customer;
+  return response.data.data;
 }
 
 export async function customerLogout(slug: string): Promise<void> {
   await api.post(`/api/${slug}/auth/logout`);
-  clearCustomerToken();
 }
 
 export async function getCustomerMe(slug: string): Promise<Customer | null> {

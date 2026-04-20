@@ -62,7 +62,11 @@ class CustomerAuthController extends Controller
             'active'   => true,
         ]);
 
-        $token = $customer->createToken('customer-token')->plainTextToken;
+        auth('customer')->login($customer);
+
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         return response()->json([
             'data' => [
@@ -70,7 +74,6 @@ class CustomerAuthController extends Controller
                 'name'  => $customer->name,
                 'email' => $customer->email,
                 'phone' => $customer->phone,
-                'token' => $token,
             ],
             'message' => 'Cadastro realizado com sucesso!',
             'status'  => 201,
@@ -105,24 +108,31 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
-        $customer = Customer::where('email', $request->email)->first();
+        $credentials = [
+            'email'    => strtolower(trim($request->email)),
+            'password' => $request->password,
+        ];
 
-        if (! $customer || ! Hash::check($request->password, $customer->password)) {
+        if (! auth('customer')->attempt($credentials)) {
             return response()->json([
                 'message' => 'Credenciais inválidas.',
                 'status'  => 401,
             ], 401);
         }
 
+        $customer = auth('customer')->user();
+
         if (! $customer->isActive()) {
+            auth('customer')->logout();
             return response()->json([
                 'message' => 'Conta desativada.',
                 'status'  => 403,
             ], 403);
         }
 
-        $customer->tokens()->delete();
-        $token = $customer->createToken('customer-token')->plainTextToken;
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         return response()->json([
             'data' => [
@@ -130,7 +140,6 @@ class CustomerAuthController extends Controller
                 'name'  => $customer->name,
                 'email' => $customer->email,
                 'phone' => $customer->phone,
-                'token' => $token,
             ],
             'message' => 'Login realizado com sucesso!',
             'status'  => 200,
@@ -143,7 +152,12 @@ class CustomerAuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        auth('customer')->logout();
+
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json([
             'message' => 'Logout realizado com sucesso.',
