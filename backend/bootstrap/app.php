@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->statefulApi();
 
+        $middleware->remove(\Illuminate\Http\Middleware\HandleCors::class);
+
         $middleware->alias([
             'role'        => \App\Http\Middleware\CheckRole::class,
             'plus'        => \App\Http\Middleware\EnsurePlusPlan::class,
