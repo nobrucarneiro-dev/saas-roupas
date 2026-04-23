@@ -244,6 +244,7 @@ export interface LojaForm {
   name: string;
   whatsapp: string;
   instagram: string;
+  shipping_origin_cep: string;
 }
 
 export interface ConvidarMembroForm {

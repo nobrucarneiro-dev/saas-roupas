@@ -20,6 +20,7 @@ class TenantResource extends JsonResource
             'instagram'           => $this->instagram,
             'logo'                => $this->logo,
             'active'              => $this->active,
+            'shipping_origin_cep' => $this->shipping_origin_cep,
             'created_at'          => $this->created_at?->toIso8601String(),
             'active_subscription' => SubscriptionResource::make($this->whenLoaded('activeSubscription')),
             'owner'               => UserResource::make($this->whenLoaded('owner')),

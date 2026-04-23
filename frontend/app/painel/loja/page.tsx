@@ -125,6 +125,7 @@ export default function LojaPage() {
     name: '',
     whatsapp: '',
     instagram: '',
+    shipping_origin_cep: '',
   });
 
   const [errors, setErrors] = useState<Partial<LojaForm>>({});
@@ -144,6 +145,7 @@ export default function LojaPage() {
         name: lojaData.name,
         whatsapp: lojaData.whatsapp,
         instagram: lojaData.instagram,
+        shipping_origin_cep: lojaData.shipping_origin_cep || '',
       });
       setIsOwner(meData.role === 'tenant_owner' || meData.role === 'super_admin');
     } catch {
@@ -180,6 +182,12 @@ export default function LojaPage() {
       next.instagram = 'Instagram inválido. Use apenas letras, números e pontos.';
     }
 
+    if (!form.shipping_origin_cep.trim()) {
+      next.shipping_origin_cep = 'CEP de origem é obrigatório para cálculo de frete.';
+    } else if (!/^\d{8}$/.test(form.shipping_origin_cep.replace(/\D/g, ''))) {
+      next.shipping_origin_cep = 'CEP inválido. Use apenas 8 dígitos.';
+    }
+
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -202,6 +210,7 @@ export default function LojaPage() {
         name: form.name.trim(),
         whatsapp: form.whatsapp.replace(/\D/g, ''),
         instagram,
+        shipping_origin_cep: form.shipping_origin_cep.replace(/\D/g, ''),
       });
 
       setLoja(atualizado);
@@ -209,6 +218,7 @@ export default function LojaPage() {
         name: atualizado.name,
         whatsapp: atualizado.whatsapp,
         instagram: atualizado.instagram,
+        shipping_origin_cep: atualizado.shipping_origin_cep || '',
       });
       setAlert({ type: 'success', message: 'Dados da loja atualizados com sucesso!' });
     } catch (err: unknown) {
@@ -365,6 +375,31 @@ export default function LojaPage() {
                   />
                   {errors.instagram && (
                     <p className="text-xs text-red-600 mt-1">{errors.instagram}</p>
+                  )}
+                </Field>
+              </div>
+
+              {/* CEP de origem - importante para frete */}
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <Field
+                  label="CEP de origem"
+                  hint="CEP de onde os produtos serão enviados. Obrigatório para cálculo de frete."
+                >
+                  <input
+                    type="text"
+                    name="shipping_origin_cep"
+                    value={form.shipping_origin_cep}
+                    onChange={handleChange}
+                    disabled={!isOwner || saving}
+                    placeholder="12345678"
+                    maxLength={9}
+                    className={`w-full px-3 py-2.5 text-sm rounded-lg border transition-colors outline-none
+                      ${errors.shipping_origin_cep ? 'border-red-400 bg-red-50 focus:ring-2 focus:ring-red-300' : 'border-gray-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200'}
+                      ${!isOwner ? 'bg-gray-50 cursor-not-allowed text-gray-500' : 'bg-white'}
+                    `}
+                  />
+                  {errors.shipping_origin_cep && (
+                    <p className="text-xs text-red-600 mt-1">{errors.shipping_origin_cep}</p>
                   )}
                 </Field>
               </div>
