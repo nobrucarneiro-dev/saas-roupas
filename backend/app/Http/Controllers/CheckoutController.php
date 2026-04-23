@@ -22,18 +22,41 @@ class CheckoutController extends Controller
      */
     public function criarPreferencia(Request $request, string $slug): JsonResponse
     {
-        $customer = auth('customer')->user(); // Customer garantido pelo middleware 'customer'
+        $customer = auth('customer')->user();
         
         if (!$customer) {
+            Log::warning('Tentativa de checkout sem autenticação', ['slug' => $slug]);
             return response()->json([
                 'message' => 'Você precisa estar logado para finalizar a compra.',
-                'status'  => 401,
+                'status'  => 'error',
             ], 401);
         }
 
-        $tenant = Tenant::where('slug', $slug)
-            ->whereHas('subscription', fn ($q) => $q->where('plan', 'plus')->where('status', 'active'))
-            ->firstOrFail();
+        $tenant = Tenant::where('slug', $slug)->first();
+        
+        if (!$tenant) {
+            return response()->json([
+                'message' => 'Loja não encontrada.',
+                'status'  => 'error',
+            ], 404);
+        }
+        
+        // Verificar se o tenant tem subscription Plus ativa
+        $hasActivePlusSubscription = $tenant->subscription()
+            ->where('plan', 'plus')
+            ->where('status', 'active')
+            ->exists();
+            
+        if (!$hasActivePlusSubscription) {
+            Log::warning('Tentativa de checkout sem plano Plus', [
+                'slug' => $slug,
+                'tenant_id' => $tenant->id,
+            ]);
+            return response()->json([
+                'message' => 'Checkout disponível apenas para lojas com plano Plus ativo.',
+                'status'  => 'error',
+            ], 403);
+        }
 
         $validated = $request->validate([
             'items'              => 'required|array|min:1',
@@ -85,8 +108,12 @@ class CheckoutController extends Controller
 
         $accessToken = config('services.mercadopago.access_token');
         if (! $accessToken) {
+            Log::error('Access token do Mercado Pago não configurado', [
+                'slug' => $slug,
+                'tenant_id' => $tenant->id,
+            ]);
             return response()->json([
-                'message' => 'Pagamento online não configurado para esta loja.',
+                'message' => 'Pagamento online não configurado para esta loja. Entre em contato com o suporte.',
                 'status'  => 'error',
             ], 503);
         }
@@ -136,7 +163,18 @@ class CheckoutController extends Controller
             }
 
             $shippingCost = (float) ($validated['shipping_cost'] ?? 0);
+            
+            // Garantir que o shipping_cost não seja negativo
+            if ($shippingCost < 0) {
+                $shippingCost = 0;
+            }
+            
             $total = $subtotal + $shippingCost;
+            
+            // Mercado Pago não aceita valores zerados ou negativos
+            if ($total <= 0) {
+                throw new \Exception('O total do pedido deve ser maior que zero.');
+            }
 
             $order->update(['total' => $total]);
 
@@ -151,15 +189,44 @@ class CheckoutController extends Controller
 
         $mpItems = collect($validated['items'])->map(function ($item) use ($products) {
             $product = $products->get($item['product_id']);
+            $unitPrice = (float) $product->price;
+            
+            // Mercado Pago requer preço unitário mínimo
+            if ($unitPrice <= 0) {
+                throw new \Exception("O produto \"{$product->name}\" tem preço inválido.");
+            }
+            
             return [
                 'title'       => $product->name,
                 'quantity'    => (int) $item['quantity'],
-                'unit_price'  => (float) $product->price,
+                'unit_price'  => $unitPrice,
                 'currency_id' => 'BRL',
             ];
         })->toArray();
+        
+        if (empty($mpItems)) {
+            Log::error('Nenhum item válido para criar preferência', [
+                'tenant_id' => $tenant->id,
+                'order_id' => $order->id,
+            ]);
+            return response()->json([
+                'message' => 'Nenhum item válido no carrinho.',
+                'status'  => 'error',
+            ], 422);
+        }
 
-        $frontendUrl = config('app.frontend_url', 'http://localhost:3000');
+        $frontendUrl = config('app.frontend_url') ?? config('app.public_url') ?? config('app.url');
+        
+        if (!$frontendUrl) {
+            Log::error('URL do frontend não configurada', [
+                'slug' => $slug,
+                'tenant_id' => $tenant->id,
+            ]);
+            return response()->json([
+                'message' => 'Erro de configuração do sistema. Entre em contato com o suporte.',
+                'status'  => 'error',
+            ], 500);
+        }
 
         $payload = [
             'items'              => $mpItems,
@@ -168,8 +235,10 @@ class CheckoutController extends Controller
                 'failure' => "{$frontendUrl}/{$slug}/checkout/erro?order_id={$order->id}",
                 'pending' => "{$frontendUrl}/{$slug}/checkout/pendente?order_id={$order->id}",
             ],
+            'auto_return'        => 'approved',
             'external_reference' => $order->id,
             'statement_descriptor' => substr($tenant->name, 0, 22),
+            'expires'            => false,
             'payer'              => [
                 'name'  => $customer->name,
                 'email' => $customer->email,
@@ -198,18 +267,30 @@ class CheckoutController extends Controller
                 DB::transaction(function () use ($order) {
                     $order->update(['status' => 'cancelled']);
                     $order->payments()->update(['status' => 'cancelled']);
+                    
+                    // Devolver estoque
+                    foreach ($order->items as $item) {
+                        $product = Product::find($item->product_id);
+                        if ($product) {
+                            $product->increment('stock', $item->quantity);
+                        }
+                    }
                 });
 
+                $errorDetails = $response->json();
+                
                 Log::error('Erro ao criar preferência Mercado Pago', [
                     'tenant_id'   => $tenant->id,
                     'order_id'    => $order->id,
                     'http_status' => $response->status(),
-                    'response_body' => $response->json(),
+                    'response_body' => $errorDetails,
+                    'payload_sent' => $payload,
                 ]);
 
                 return response()->json([
                     'message' => 'Erro ao criar preferência de pagamento. Tente novamente.',
                     'status'  => 'error',
+                    'debug' => config('app.debug') ? $errorDetails : null,
                 ], 502);
             }
 
@@ -230,15 +311,31 @@ class CheckoutController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            // Cancelar pedido e devolver estoque em caso de exceção
+            DB::transaction(function () use ($order) {
+                $order->update(['status' => 'cancelled']);
+                $order->payments()->update(['status' => 'cancelled']);
+                
+                // Devolver estoque
+                foreach ($order->items as $item) {
+                    $product = Product::find($item->product_id);
+                    if ($product) {
+                        $product->increment('stock', $item->quantity);
+                    }
+                }
+            });
+            
             Log::error('Exceção ao criar preferência Mercado Pago', [
                 'tenant_id' => $tenant->id,
                 'order_id'  => $order->id,
                 'error'     => $e->getMessage(),
+                'trace'     => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'message' => 'Erro ao processar pagamento. Tente novamente mais tarde.',
                 'status'  => 'error',
+                'debug' => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
     }
