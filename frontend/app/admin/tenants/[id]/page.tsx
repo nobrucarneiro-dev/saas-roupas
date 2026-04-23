@@ -544,7 +544,7 @@ export default function TenantDetalhePage() {
     setLoadingUsuarios(true);
     try {
       const res = await listarUsuariosTenant(id);
-      setUsuarios(res.data);
+      setUsuarios(Array.isArray(res.data) ? res.data : []);
     } catch {
       // sem bloquear a página em caso de erro nos usuários
     } finally {
