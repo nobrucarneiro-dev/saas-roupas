@@ -117,6 +117,29 @@ class CheckoutController extends Controller
                 'status'  => 'error',
             ], 503);
         }
+        
+        // Verificar se é token de teste vs produção
+        $isTestToken = str_starts_with($accessToken, 'TEST-');
+        $isProductionToken = str_starts_with($accessToken, 'APP_USR-');
+        
+        if (!$isTestToken && !$isProductionToken) {
+            Log::error('Access token do Mercado Pago com formato inválido', [
+                'slug' => $slug,
+                'tenant_id' => $tenant->id,
+                'token_prefix' => substr($accessToken, 0, 10),
+            ]);
+            return response()->json([
+                'message' => 'Configuração de pagamento inválida. Entre em contato com o suporte.',
+                'status'  => 'error',
+            ], 503);
+        }
+        
+        Log::info('Iniciando checkout', [
+            'tenant_id' => $tenant->id,
+            'customer_id' => $customer->id,
+            'is_test_mode' => $isTestToken,
+            'items_count' => count($validated['items']),
+        ]);
 
         // Persiste tudo antes de chamar o Mercado Pago
         $order = DB::transaction(function () use ($tenant, $customer, $validated, $products) {
@@ -236,30 +259,116 @@ class CheckoutController extends Controller
                 'pending' => "{$frontendUrl}/{$slug}/checkout/pendente?order_id={$order->id}",
             ],
             'auto_return'        => 'approved',
-            'external_reference' => $order->id,
+            'external_reference' => (string) $order->id,
             'statement_descriptor' => substr($tenant->name, 0, 22),
             'expires'            => false,
+            'binary_mode'        => false,
             'payer'              => [
-                'name'  => $customer->name,
-                'email' => $customer->email,
+                'name'  => substr($customer->name, 0, 255),
+                'email' => strtolower(trim($customer->email)),
             ],
         ];
+        
+        // Validar e-mail
+        if (!filter_var($customer->email, FILTER_VALIDATE_EMAIL)) {
+            Log::error('E-mail do cliente inválido', [
+                'tenant_id' => $tenant->id,
+                'customer_email' => $customer->email,
+            ]);
+            return response()->json([
+                'message' => 'E-mail do cliente inválido. Atualize seu cadastro.',
+                'status'  => 'error',
+            ], 422);
+        }
+        
+        // Adicionar CPF se disponível (ajuda a evitar bloqueios de política)
+        if (!empty($customer->cpf)) {
+            $cpfLimpo = preg_replace('/\D/', '', $customer->cpf);
+            if (strlen($cpfLimpo) === 11) {
+                $payload['payer']['identification'] = [
+                    'type' => 'CPF',
+                    'number' => $cpfLimpo,
+                ];
+            }
+        }
 
         if ($customer->phone) {
-            $payload['payer']['phone'] = [
-                'number' => preg_replace('/\D/', '', $customer->phone),
-            ];
+            $phoneNumber = preg_replace('/\D/', '', $customer->phone);
+            
+            // Mercado Pago exige área code e número separados
+            if (strlen($phoneNumber) >= 10) {
+                $areaCode = substr($phoneNumber, 0, 2);
+                $number = substr($phoneNumber, 2);
+                
+                $payload['payer']['phone'] = [
+                    'area_code' => $areaCode,
+                    'number' => $number,
+                ];
+            }
         }
+        
+        // Adicionar endereço do comprador para evitar bloqueios de política
+        if (!empty($validated['shipping_cep']) && !empty($validated['shipping_rua'])) {
+            $payload['payer']['address'] = [
+                'zip_code' => preg_replace('/\D/', '', $validated['shipping_cep']),
+                'street_name' => $validated['shipping_rua'],
+                'street_number' => $validated['shipping_numero'],
+            ];
+            
+            if (!empty($validated['shipping_cidade'])) {
+                $payload['payer']['address']['city'] = $validated['shipping_cidade'];
+            }
+            
+            if (!empty($validated['shipping_estado'])) {
+                $payload['payer']['address']['federal_unit'] = strtoupper($validated['shipping_estado']);
+            }
+        }
+        
+        // Adicionar informações de envio no nível superior
+        if (!empty($validated['shipping_cost'])) {
+            $payload['shipments'] = [
+                'cost' => (float) $validated['shipping_cost'],
+                'mode' => 'not_specified',
+            ];
+            
+            if (!empty($validated['shipping_rua'])) {
+                $payload['shipments']['receiver_address'] = [
+                    'zip_code' => preg_replace('/\D/', '', $validated['shipping_cep']),
+                    'street_name' => $validated['shipping_rua'],
+                    'street_number' => $validated['shipping_numero'],
+                    'city_name' => $validated['shipping_cidade'],
+                    'state_name' => strtoupper($validated['shipping_estado']),
+                ];
+                
+                if (!empty($validated['shipping_bairro'])) {
+                    $payload['shipments']['receiver_address']['neighborhood'] = $validated['shipping_bairro'];
+                }
+                
+                if (!empty($validated['shipping_complemento'])) {
+                    $payload['shipments']['receiver_address']['apartment'] = $validated['shipping_complemento'];
+                }
+            }
+        }
+        
+        // Adicionar notification_url para webhooks
+        $payload['notification_url'] = "{$frontendUrl}/api/webhooks/mercadopago";
 
         try {
             Log::info('Criando preferência Mercado Pago', [
                 'tenant_id' => $tenant->id,
                 'order_id' => $order->id,
-                'payload' => $payload,
+                'customer_email' => $customer->email,
+                'total' => $order->total,
+                'is_test_mode' => $isTestToken,
             ]);
 
             $response = Http::withToken($accessToken)
+                ->withHeaders([
+                    'Content-Type' => 'application/json',
+                    'X-Idempotency-Key' => $order->id,
+                ])
                 ->timeout(30)
+                ->retry(2, 1000)
                 ->post('https://api.mercadopago.com/checkout/preferences', $payload);
 
             if ($response->failed()) {
@@ -284,11 +393,25 @@ class CheckoutController extends Controller
                     'order_id'    => $order->id,
                     'http_status' => $response->status(),
                     'response_body' => $errorDetails,
-                    'payload_sent' => $payload,
+                    'customer_email' => $customer->email,
                 ]);
 
+                // Mensagem específica para erro de política
+                $errorMessage = 'Erro ao criar preferência de pagamento. Tente novamente.';
+                
+                if (isset($errorDetails['code']) && $errorDetails['code'] === 'PA_UNAUTHORIZED_RESULT_FROM_POLICIES') {
+                    $errorMessage = 'Não foi possível processar o pagamento. Possíveis causas: conta do Mercado Pago não verificada, CPF inválido ou restrições de segurança. Entre em contato com o suporte.';
+                    
+                    Log::warning('Erro de política do Mercado Pago', [
+                        'tenant_id' => $tenant->id,
+                        'customer_id' => $customer->id,
+                        'customer_email' => $customer->email,
+                        'has_cpf' => !empty($customer->cpf),
+                    ]);
+                }
+
                 return response()->json([
-                    'message' => 'Erro ao criar preferência de pagamento. Tente novamente.',
+                    'message' => $errorMessage,
                     'status'  => 'error',
                     'debug' => config('app.debug') ? $errorDetails : null,
                 ], 502);
