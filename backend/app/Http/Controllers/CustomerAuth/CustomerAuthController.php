@@ -171,7 +171,14 @@ class CustomerAuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
-        $customer = $request->user();
+        $customer = auth('customer')->user();
+
+        if (!$customer) {
+            return response()->json([
+                'message' => 'Cliente não autenticado.',
+                'status'  => 401,
+            ], 401);
+        }
 
         return response()->json([
             'data' => [
