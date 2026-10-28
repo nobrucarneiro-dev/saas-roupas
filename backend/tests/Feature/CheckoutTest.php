@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\MercadoPagoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class CheckoutTest extends TestCase
@@ -85,6 +86,7 @@ class CheckoutTest extends TestCase
             'price' => 5000,
             'description' => 'Descrição teste',
             'active' => true,
+            'stock' => 5,
         ]);
 
         // Criar pedido
@@ -210,5 +212,123 @@ class CheckoutTest extends TestCase
             ->postJson("/api/painel/pedidos/{$this->pedido->id}/checkout");
 
         $response->assertStatus(403);
+    }
+
+    public function test_visitante_pode_iniciar_checkout_sem_criar_conta(): void
+    {
+        Http::fake([
+            'https://api.mercadopago.com/*' => Http::response([
+                'id' => 'pref-visitante',
+                'init_point' => 'https://mercadopago.test/checkout',
+            ], 201),
+        ]);
+        config(['services.mercadopago.access_token' => 'TEST-token-123']);
+
+        $response = $this->postJson("/api/{$this->tenantPlus->slug}/checkout/criar-preferencia", [
+            'items' => [['product_id' => $this->produto->id, 'quantity' => 1]],
+            'customer_name' => 'Visitante do Piloto',
+            'customer_email' => 'visitante@teste.com',
+            'customer_phone' => '5511999999999',
+            'shipping_cep' => '01001000',
+            'shipping_rua' => 'Praça da Sé',
+            'shipping_numero' => '1',
+            'shipping_bairro' => 'Sé',
+            'shipping_cidade' => 'São Paulo',
+            'shipping_estado' => 'SP',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.preference_id', 'pref-visitante');
+
+        $this->assertDatabaseHas('orders', [
+            'tenant_id' => $this->tenantPlus->id,
+            'customer_id' => null,
+            'customer_name' => 'Visitante do Piloto',
+        ]);
+    }
+
+    public function test_valor_da_entrega_local_e_definido_pela_loja(): void
+    {
+        Http::fake([
+            'https://api.mercadopago.com/*' => Http::response([
+                'id' => 'pref-entrega-local',
+                'init_point' => 'https://mercadopago.test/checkout',
+            ], 201),
+        ]);
+        config(['services.mercadopago.access_token' => 'TEST-token-123']);
+        $this->tenantPlus->update([
+            'shipping_local_enabled' => true,
+            'shipping_local_fee' => 12.50,
+        ]);
+
+        $this->postJson("/api/{$this->tenantPlus->slug}/checkout/criar-preferencia", [
+            'items' => [['product_id' => $this->produto->id, 'quantity' => 1]],
+            'customer_name' => 'Visitante Local',
+            'customer_email' => 'local@teste.com',
+            'customer_phone' => '5511999999999',
+            'shipping_method' => 'local',
+            'shipping_cost' => 0,
+            'shipping_cep' => '01001000',
+            'shipping_rua' => 'Praça da Sé',
+            'shipping_numero' => '1',
+            'shipping_bairro' => 'Sé',
+            'shipping_cidade' => 'São Paulo',
+            'shipping_estado' => 'SP',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('orders', [
+            'tenant_id' => $this->tenantPlus->id,
+            'shipping_method' => 'local',
+            'shipping_cost' => 12.50,
+            'total' => 5012.50,
+        ]);
+    }
+
+    public function test_pix_reserva_estoque_e_retorna_qr_code(): void
+    {
+        Http::fake([
+            'https://api.mercadopago.com/v1/payments' => Http::response([
+                'id' => 987654321,
+                'status' => 'pending',
+                'status_detail' => 'pending_waiting_transfer',
+                'point_of_interaction' => [
+                    'transaction_data' => [
+                        'qr_code' => '000201010212pix-copia-e-cola',
+                        'qr_code_base64' => 'aW1hZ2Vt',
+                        'ticket_url' => 'https://mercadopago.test/pix/987654321',
+                    ],
+                ],
+            ], 201),
+        ]);
+        config(['services.mercadopago.access_token' => 'TEST-token-123']);
+
+        $response = $this->postJson("/api/{$this->tenantPlus->slug}/checkout/criar-preferencia", [
+            'items' => [['product_id' => $this->produto->id, 'quantity' => 1]],
+            'payment_method' => 'pix',
+            'customer_name' => 'Cliente Pix',
+            'customer_email' => 'pix@teste.com',
+            'customer_phone' => '5511999999999',
+            'shipping_cep' => '01001000',
+            'shipping_rua' => 'Praça da Sé',
+            'shipping_numero' => '1',
+            'shipping_bairro' => 'Sé',
+            'shipping_cidade' => 'São Paulo',
+            'shipping_estado' => 'SP',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.payment_type', 'pix')
+            ->assertJsonPath('data.qr_code', '000201010212pix-copia-e-cola');
+
+        $this->assertSame(4, $this->produto->fresh()->stock);
+        $this->assertDatabaseHas('orders', [
+            'customer_name' => 'Cliente Pix',
+            'status' => 'pending_payment',
+        ]);
+        $this->assertDatabaseHas('payments', [
+            'mp_payment_id' => '987654321',
+            'payment_method' => 'pix',
+            'status' => 'pending',
+        ]);
     }
 }

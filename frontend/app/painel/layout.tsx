@@ -118,6 +118,18 @@ const NAV_ITEMS: NavItem[] = [
     allowedRoles: ['tenant_owner', 'tenant_member'],
   },
   {
+    href: '/painel/pdv',
+    label: 'Venda no balcão',
+    icon: <IconCreditCard />,
+    allowedRoles: ['tenant_owner', 'tenant_member'],
+  },
+  {
+    href: '/painel/clientes',
+    label: 'Clientes',
+    icon: <IconUsers />,
+    allowedRoles: ['tenant_owner', 'tenant_member'],
+  },
+  {
     href: '/painel/loja',
     label: 'Minha Loja',
     icon: <IconStorefront />,

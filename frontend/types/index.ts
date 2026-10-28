@@ -8,7 +8,9 @@ export type SubscriptionPlan = 'basic' | 'plus';
 
 export type SubscriptionStatus = 'active' | 'inactive' | 'trial';
 
-export type OrderStatus = 'new' | 'paid' | 'shipped' | 'delivered' | 'cancelled';
+export type BusinessSegment = 'fashion' | 'crafts' | 'auto_parts' | 'beauty';
+
+export type OrderStatus = 'new' | 'pending_payment' | 'paid' | 'shipped' | 'delivered' | 'cancelled';
 
 export type ProductEventAction =
   | 'view'
@@ -38,6 +40,7 @@ export interface Tenant {
   whatsapp: string;
   instagram: string;
   active: boolean;
+  business_segment?: BusinessSegment;
   created_at: string;
   subscription?: Subscription;
   
@@ -47,6 +50,12 @@ export interface Tenant {
   shipping_default_height?: number;
   shipping_default_width?: number;
   shipping_default_length?: number;
+  shipping_pickup_enabled?: boolean;
+  shipping_pickup_address?: string;
+  shipping_local_enabled?: boolean;
+  shipping_local_fee?: number;
+  shipping_arrange_enabled?: boolean;
+  shipping_national_enabled?: boolean;
 }
 
 export interface Subscription {
@@ -67,10 +76,31 @@ export interface Product {
   description: string;
   images: string[];
   sizes: string[];
+  inventory_type: 'simple' | 'unique' | 'variants';
+  sku?: string | null;
+  barcode?: string | null;
+  category?: string | null;
+  attributes?: Record<string, string>;
+  made_to_order?: boolean;
+  production_days?: number | null;
+  variants: ProductVariant[];
   stock: number;
   active: boolean;
   created_at: string;
   updated_at: string;
+  is_new?: boolean;
+  original_price?: number;
+  rating?: number;
+  reviews?: number;
+  min_quantity?: number;
+}
+
+export interface ProductVariant {
+  id?: string;
+  size: string | null;
+  color: string | null;
+  stock: number;
+  active?: boolean;
 }
 
 export interface Order {
@@ -80,7 +110,19 @@ export interface Order {
   customer_phone: string;
   status: OrderStatus;
   total: number;
+  source?: string | null;
+  sales_channel?: 'online' | 'whatsapp' | 'pos';
+  payment_method?: 'cash' | 'pix' | 'credit_card' | 'debit_card' | 'other' | null;
+  discount?: number;
+  paid_at?: string | null;
   items?: OrderItem[];
+  status_history?: Array<{
+    id: string;
+    from_status: OrderStatus | null;
+    to_status: OrderStatus;
+    created_at: string;
+    responsible: string;
+  }>;
   created_at: string;
   
   // Dados de frete
@@ -104,6 +146,9 @@ export interface OrderItem {
   id: string;
   order_id: string;
   product_id: string;
+  product_variant_id?: string | null;
+  size?: string | null;
+  color?: string | null;
   product?: Pick<Product, 'id' | 'name' | 'slug' | 'images'>;
   price: number;
   quantity: number;
@@ -225,6 +270,7 @@ export interface CadastroForm {
   loja_slug: string;
   whatsapp: string;
   instagram: string;
+  business_segment: BusinessSegment;
   plan: 'basic';
 }
 
@@ -236,15 +282,30 @@ export interface ProdutoForm {
   description: string;
   images: string[];
   sizes: string[];
+  inventory_type: 'simple' | 'unique' | 'variants';
+  sku: string;
+  barcode: string;
+  category: string;
+  attributes: Record<string, string>;
+  made_to_order: boolean;
+  production_days: number | null;
+  variants: ProductVariant[];
   stock: number;
   active: boolean;
 }
 
 export interface LojaForm {
   name: string;
+  business_segment: BusinessSegment;
   whatsapp: string;
   instagram: string;
   shipping_origin_cep: string;
+  shipping_pickup_enabled: boolean;
+  shipping_pickup_address: string;
+  shipping_local_enabled: boolean;
+  shipping_local_fee: number;
+  shipping_arrange_enabled: boolean;
+  shipping_national_enabled: boolean;
 }
 
 export interface ConvidarMembroForm {
@@ -277,7 +338,8 @@ export interface ReviewForm {
 // ─── Frete ────────────────────────────────────────────────────────────────────
 
 export interface ShippingOption {
-  id: number;
+  id: number | string;
+  method?: 'pickup' | 'local' | 'arrange' | 'national';
   name: string;
   company: string;
   price: number;
@@ -287,6 +349,7 @@ export interface ShippingOption {
     min: number;
     max: number;
   };
+  description?: string;
 }
 
 export interface ShippingData {
@@ -307,6 +370,37 @@ export interface MetricasPainel {
   receita_total: number;
   visualizacoes_mes: number;
   cliques_whatsapp_mes: number;
+  funil_30_dias: Record<FunnelEventName, number>;
+  funil_por_origem_30_dias: FunnelBreakdownBySource[];
+  funil_por_produto_30_dias: FunnelBreakdownByProduct[];
+  taxas_conversao_30_dias: {
+    visita_para_carrinho: number;
+    checkout_para_pagamento: number;
+  };
+  mais_vistos_30_dias: Array<{ product_id: string; product_name: string; total: number }>;
+  mais_vendidos_30_dias: Array<{ product_id: string; product_name: string; total: number }>;
+}
+
+export type FunnelEventName =
+  | 'store_view'
+  | 'product_view'
+  | 'add_to_cart'
+  | 'checkout_start'
+  | 'payment_created'
+  | 'payment_approved'
+  | 'whatsapp_click';
+
+export interface FunnelBreakdownBySource {
+  source: string;
+  event: FunnelEventName;
+  total: number;
+}
+
+export interface FunnelBreakdownByProduct {
+  product_id: string;
+  product_name: string;
+  event: FunnelEventName;
+  total: number;
 }
 
 export interface MetricasAdmin {

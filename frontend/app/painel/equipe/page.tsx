@@ -506,8 +506,8 @@ export default function EquipePage() {
     setLoading(true);
     try {
       const [equipe, me] = await Promise.all([listarEquipe(), getMe()]);
-      setMembros(equipe?.membros ?? equipe?.data?.membros ?? []);
-      setConvitesPendentes(equipe?.convites_pendentes ?? equipe?.data?.convites_pendentes ?? []);
+      setMembros(equipe.membros);
+      setConvitesPendentes(equipe.convites_pendentes);
       setCurrentUser(me);
       setIsOwner(me.role === 'tenant_owner' || me.role === 'super_admin');
     } catch {

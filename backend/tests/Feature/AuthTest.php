@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Jobs\SendVerificationEmailJob;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -66,6 +68,7 @@ class AuthTest extends TestCase
     public function test_cadastro_cria_user_tenant_e_subscription(): void
     {
         Notification::fake();
+        Queue::fake();
 
         $response = $this->postJson('/api/auth/cadastro', [
             'name'                  => 'João Silva',
@@ -86,10 +89,9 @@ class AuthTest extends TestCase
         $this->assertDatabaseHas('tenants', ['slug' => 'loja-do-joao', 'active' => true]);
         $this->assertDatabaseHas('subscriptions', ['plan' => 'basic', 'status' => 'trial']);
 
-        Notification::assertSentTo(
-            User::where('email', 'joao@example.com')->first(),
-            VerifyEmail::class
-        );
+        Queue::assertPushed(SendVerificationEmailJob::class, function (SendVerificationEmailJob $job) {
+            return $job->user->email === 'joao@example.com';
+        });
     }
 
     public function test_cadastro_normaliza_email_e_slug(): void

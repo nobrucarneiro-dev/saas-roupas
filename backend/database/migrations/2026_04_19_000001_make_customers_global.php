@@ -9,15 +9,28 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Em caso de emails duplicados entre tenants, manter apenas o registro mais antigo
-        DB::statement("
-            DELETE FROM customers
-            WHERE id NOT IN (
-                SELECT DISTINCT ON (email) id
-                FROM customers
-                ORDER BY email, created_at ASC NULLS LAST
-            )
-        ");
+        // Em caso de e-mails duplicados entre tenants, manter apenas o registro
+        // mais antigo. A implementação via query builder funciona tanto no
+        // PostgreSQL (produção) quanto no SQLite (testes).
+        $duplicateEmails = DB::table('customers')
+            ->select('email')
+            ->groupBy('email')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('email');
+
+        foreach ($duplicateEmails as $email) {
+            $idToKeep = DB::table('customers')
+                ->where('email', $email)
+                ->orderByRaw('CASE WHEN created_at IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->value('id');
+
+            DB::table('customers')
+                ->where('email', $email)
+                ->where('id', '!=', $idToKeep)
+                ->delete();
+        }
 
         Schema::table('customers', function (Blueprint $table) {
             $table->dropForeign(['tenant_id']);

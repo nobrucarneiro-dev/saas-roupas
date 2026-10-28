@@ -63,11 +63,4 @@ class Customer extends Authenticatable
         return $this->active === true;
     }
 
-    public function sendPasswordResetNotification($token): void
-    {
-        $frontendUrl = rtrim(config('app.frontend_url', 'https://feirafy.com.br'), '/');
-        $url = "{$frontendUrl}/cliente/resetar-senha?token={$token}&email=" . urlencode($this->email);
-
-        $this->notify(new \Illuminate\Auth\Notifications\ResetPassword($token));
-    }
 }

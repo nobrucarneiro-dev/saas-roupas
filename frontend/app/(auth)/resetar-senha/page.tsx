@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import ResetarSenhaForm from './ResetarSenhaForm';
+import { AuthPageShell } from '@/components/auth/AuthPageShell';
 
 export const metadata: Metadata = {
   title: 'Redefinir senha',
@@ -25,8 +26,10 @@ function FormSkeleton() {
 
 export default function ResetarSenhaPage() {
   return (
-    <Suspense fallback={<FormSkeleton />}>
-      <ResetarSenhaForm />
-    </Suspense>
+    <AuthPageShell>
+      <Suspense fallback={<FormSkeleton />}>
+        <ResetarSenhaForm />
+      </Suspense>
+    </AuthPageShell>
   );
 }

@@ -14,8 +14,8 @@ class EnsureAuthenticatedCustomer
         if (! (auth('customer')->user() instanceof Customer)) {
             return response()->json([
                 'message' => 'Acesso restrito a clientes.',
-                'status'  => 403,
-            ], 403);
+                'status'  => 401,
+            ], 401);
         }
 
         return $next($request);

@@ -4,9 +4,25 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import type { Product, Tenant } from '@/types';
-import { getInfoLoja, getProdutoPublico, registrarEventoPublico } from '@/services/lojaPublica';
+import { getInfoLoja, getProdutoPublico } from '@/services/lojaPublica';
+import { trackFunnelEvent } from '@/services/funnelAnalytics';
 import { useCarrinho } from '@/hooks/useCarrinho';
 import { formatBRL, toFloat } from '@/lib/formatters';
+import CatalogHeader from '@/components/loja/CatalogHeader';
+import { SecureShoppingSection } from '@/components/loja/SecureShoppingSection';
+import { LojaFooter } from '@/components/loja/LojaFooter';
+
+const PRODUCT_ATTRIBUTE_LABELS: Record<string, string> = {
+  gender: 'Público', material: 'Material', fit: 'Modelagem',
+  personalization_options: 'Personalização', brand: 'Marca',
+  part_number: 'Código da peça', vehicle_make: 'Marca do veículo',
+  vehicle_model: 'Modelo', year_start: 'Ano inicial', year_end: 'Ano final',
+  side: 'Lado / posição',
+  product_type: 'Tipo de produto', fragrance_family: 'Família olfativa',
+  concentration: 'Concentração', volume_ml: 'Volume (ml)',
+  target_audience: 'Público', skin_type: 'Tipo de pele',
+  anvisa_registration: 'Registro Anvisa',
+};
 
 // ─── Gerador de link WhatsApp ──────────────────────────────────────────────────
 
@@ -15,6 +31,7 @@ function gerarLinkWhatsApp(
   produto: Product,
   urlProduto: string,
   tamanho: string | null,
+  cor: string | null,
   quantidade: number,
 ): string {
   const linhas: string[] = [
@@ -25,6 +42,7 @@ function gerarLinkWhatsApp(
   ];
 
   if (tamanho) linhas.push(`Tamanho: *${tamanho}*`);
+  if (cor) linhas.push(`Cor: *${cor}*`);
   linhas.push(`Quantidade: *${quantidade}*`);
   linhas.push(`Total: *${formatBRL(toFloat(produto.price) * quantidade)}*`);
   linhas.push('');
@@ -100,7 +118,7 @@ function Galeria({ images, nome }: { images: string[]; nome: string }) {
 
   if (images.length === 0) {
     return (
-      <div className="aspect-[4/5] bg-gray-100 rounded-2xl flex items-center justify-center text-gray-300">
+      <div className="flex aspect-[3/4] items-center justify-center rounded-[24px] bg-[#f3f5f3] text-[#b6bcb7]">
         <IconImage className="size-24" />
       </div>
     );
@@ -109,7 +127,7 @@ function Galeria({ images, nome }: { images: string[]; nome: string }) {
   return (
     <div className="space-y-3">
       {/* Imagem principal em destaque */}
-      <div className="relative aspect-[4/5] bg-gray-100 rounded-2xl overflow-hidden shadow-md">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-[24px] border border-[#e5e9e6] bg-[#f3f5f3] shadow-[0_16px_45px_rgba(32,50,37,0.08)]">
         <img
           src={images[indice]}
           alt={`${nome} — imagem ${indice + 1}`}
@@ -167,8 +185,8 @@ function Galeria({ images, nome }: { images: string[]; nome: string }) {
               aria-label={`Ver imagem ${i + 1}`}
               className={`flex-shrink-0 size-20 rounded-xl overflow-hidden border-2 transition-all duration-200 ${
                 i === indice
-                  ? 'border-orange-500 shadow-md scale-105'
-                  : 'border-transparent hover:border-gray-300 opacity-70 hover:opacity-100'
+                  ? 'border-[#79a986] shadow-md scale-105'
+                  : 'border-transparent opacity-70 hover:border-[#bdd6c3] hover:opacity-100'
               }`}
             >
               <img
@@ -200,10 +218,10 @@ function SeletorTamanho({
   return (
     <div>
       <div className="flex items-center justify-between mb-2.5">
-        <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#555c56]">
           Tamanho
           {selecionado ? (
-            <span className="ml-2 normal-case font-bold text-orange-600">
+            <span className="ml-2 normal-case font-bold tracking-normal text-[#5d8768]">
               — {selecionado}
             </span>
           ) : (
@@ -220,13 +238,54 @@ function SeletorTamanho({
           <button
             key={size}
             onClick={() => onChange(size)}
-            className={`min-w-[3rem] h-11 px-3.5 rounded-xl text-sm font-bold border-2 transition-all duration-150 ${
+            className={`h-11 min-w-[3rem] rounded-xl border px-3.5 text-sm font-bold transition-all duration-150 ${
               selecionado === size
-                ? 'bg-orange-500 border-orange-500 text-white shadow-sm scale-105'
-                : 'bg-white border-gray-200 text-gray-700 hover:border-orange-400 hover:text-orange-600 hover:scale-105'
+                ? 'scale-105 border-[#171717] bg-[#171717] text-white shadow-sm'
+                : 'border-[#dfe4e0] bg-white text-[#555c56] hover:border-[#8fb99a] hover:bg-[#f4f9f5] hover:text-[#42614a] hover:scale-105'
             }`}
           >
             {size}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SeletorCor({
+  colors,
+  selecionada,
+  onChange,
+}: {
+  colors: string[];
+  selecionada: string | null;
+  onChange: (color: string) => void;
+}) {
+  return (
+    <div>
+      <div className="mb-2.5 flex items-center justify-between">
+        <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-[#555c56]">
+          Cor
+          {selecionada ? (
+            <span className="ml-2 normal-case font-bold tracking-normal text-[#5d8768]">— {selecionada}</span>
+          ) : (
+            <span className="ml-2 text-xs font-normal normal-case text-red-400">(obrigatório)</span>
+          )}
+        </h2>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {colors.map((color) => (
+          <button
+            key={color}
+            type="button"
+            onClick={() => onChange(color)}
+            className={`min-h-11 rounded-xl border px-4 text-sm font-bold transition-all duration-150 ${
+              selecionada === color
+                ? 'scale-105 border-[#171717] bg-[#171717] text-white shadow-sm'
+                : 'border-[#dfe4e0] bg-white text-[#555c56] hover:border-[#8fb99a] hover:bg-[#f4f9f5]'
+            }`}
+          >
+            {color}
           </button>
         ))}
       </div>
@@ -256,16 +315,16 @@ function SeletorQuantidade({
 
   return (
     <div>
-      <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2.5">
+      <h2 className="mb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#555c56]">
         Quantidade
       </h2>
       <div className="flex items-center gap-4">
-        <div className="inline-flex items-center border-2 border-gray-200 rounded-xl overflow-hidden">
+        <div className="inline-flex items-center overflow-hidden rounded-xl border border-[#dfe4e0] bg-white">
           <button
             onClick={decrementar}
             disabled={quantidade <= 1}
             aria-label="Diminuir quantidade"
-            className="size-11 flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors font-bold text-xl"
+            className="flex size-11 items-center justify-center text-xl font-bold text-[#5f665f] transition-colors hover:bg-[#f1f7f2] disabled:cursor-not-allowed disabled:opacity-30"
           >
             −
           </button>
@@ -276,7 +335,7 @@ function SeletorQuantidade({
             onClick={incrementar}
             disabled={max !== undefined && quantidade >= max}
             aria-label="Aumentar quantidade"
-            className="size-11 flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors font-bold text-xl"
+            className="flex size-11 items-center justify-center text-xl font-bold text-[#5f665f] transition-colors hover:bg-[#f1f7f2] disabled:cursor-not-allowed disabled:opacity-30"
           >
             +
           </button>
@@ -351,7 +410,7 @@ function ProdutoNotFound({ lojaSlug }: { lojaSlug: string }) {
       </p>
       <Link
         href={`/${lojaSlug}/produtos`}
-        className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-colors"
+        className="inline-flex items-center gap-2 rounded-xl bg-[#171717] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2b2b2b]"
       >
         <IconChevronLeft className="size-4" />
         Ver catálogo
@@ -365,15 +424,11 @@ function ProdutoNotFound({ lojaSlug }: { lojaSlug: string }) {
 function BarraAcaoMobile({
   produto,
   loja,
-  tamanhoSelecionado,
-  quantidade,
   onAddCart,
   onWhatsApp,
 }: {
   produto: Product;
   loja: Tenant | null;
-  tamanhoSelecionado: string | null;
-  quantidade: number;
   onAddCart: () => void;
   onWhatsApp: () => void;
 }) {
@@ -382,10 +437,10 @@ function BarraAcaoMobile({
   if (semEstoque) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-4 py-3 flex gap-2.5 lg:hidden safe-area-pb shadow-2xl">
+    <div className="safe-area-pb fixed bottom-0 left-0 right-0 z-40 flex gap-2.5 border-t border-[#e2e7e3] bg-white/95 px-4 py-3 shadow-2xl backdrop-blur-md lg:hidden">
       <button
         onClick={onAddCart}
-        className="flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-bold bg-orange-500 hover:bg-orange-600 text-white rounded-xl transition-all active:scale-[0.97]"
+        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#171717] py-3 text-sm font-bold text-white transition-all hover:bg-[#2b2b2b] active:scale-[0.97]"
       >
         <IconCart className="size-4" />
         Carrinho
@@ -393,7 +448,7 @@ function BarraAcaoMobile({
       {loja?.whatsapp ? (
         <button
           onClick={onWhatsApp}
-          className="flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-bold bg-green-500 hover:bg-green-600 text-white rounded-xl transition-all active:scale-[0.97]"
+          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#6f9f7c] py-3 text-sm font-bold text-white transition-all hover:bg-[#5f8d6b] active:scale-[0.97]"
         >
           <IconWhatsApp className="size-4" />
           WhatsApp
@@ -416,6 +471,7 @@ export default function ProdutoPublicoPage() {
   const [notFound, setNotFound] = useState(false);
 
   const [tamanhoSelecionado, setTamanhoSelecionado] = useState<string | null>(null);
+  const [corSelecionada, setCorSelecionada] = useState<string | null>(null);
   const [quantidade, setQuantidade] = useState(1);
   const [toastVisivel, setToastVisivel] = useState(false);
   const [shakeTamanho, setShakeTamanho] = useState(false);
@@ -449,10 +505,7 @@ export default function ProdutoPublicoPage() {
   useEffect(() => {
     if (!produto || eventoViewRegistrado.current) return;
     eventoViewRegistrado.current = true;
-    registrarEventoPublico(lojaSlug, {
-      product_id: produto.id,
-      action: 'view',
-    }).catch(() => {});
+    trackFunnelEvent(lojaSlug, 'product_view', produto.id).catch(() => {});
   }, [produto, lojaSlug]);
 
   useEffect(() => {
@@ -470,8 +523,7 @@ export default function ProdutoPublicoPage() {
   function handleAdicionarCarrinho() {
     if (!produto) return;
 
-    const temSizes = produto.sizes && produto.sizes.length > 0;
-    if (temSizes && !tamanhoSelecionado) {
+    if ((precisaTamanho && !tamanhoSelecionado) || (precisaCor && !corSelecionada) || (temVariacoes && !variacaoSelecionada)) {
       dispararShakeTamanho();
       return;
     }
@@ -482,9 +534,14 @@ export default function ProdutoPublicoPage() {
       product_price: produto.price,
       product_slug: produto.slug,
       imagem: produto.images?.[0],
+      variant_id: variacaoSelecionada?.id,
       size: tamanhoSelecionado ?? undefined,
+      color: corSelecionada ?? undefined,
+      available_stock: estoqueSelecionado,
       quantity: quantidade,
     });
+
+    trackFunnelEvent(lojaSlug, 'add_to_cart', produto.id).catch(() => {});
 
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToastVisivel(true);
@@ -494,16 +551,12 @@ export default function ProdutoPublicoPage() {
   function handleWhatsAppClick() {
     if (!produto || !loja?.whatsapp) return;
 
-    const temSizes = produto.sizes && produto.sizes.length > 0;
-    if (temSizes && !tamanhoSelecionado) {
+    if ((precisaTamanho && !tamanhoSelecionado) || (precisaCor && !corSelecionada) || (temVariacoes && !variacaoSelecionada)) {
       dispararShakeTamanho();
       return;
     }
 
-    registrarEventoPublico(lojaSlug, {
-      product_id: produto.id,
-      action: 'whatsapp_click',
-    }).catch(() => {});
+    trackFunnelEvent(lojaSlug, 'whatsapp_click', produto.id).catch(() => {});
 
     const urlProduto =
       typeof window !== 'undefined'
@@ -515,15 +568,33 @@ export default function ProdutoPublicoPage() {
       produto,
       urlProduto,
       tamanhoSelecionado,
+      corSelecionada,
       quantidade,
     );
     window.open(link, '_blank', 'noopener,noreferrer');
   }
 
-  if (!loading && notFound) return <ProdutoNotFound lojaSlug={lojaSlug} />;
-
   const semEstoque = produto ? produto.stock === 0 : false;
-  const temSizes = produto && produto.sizes && produto.sizes.length > 0;
+  const variacoesAtivas = (produto?.variants ?? []).filter((variant) => variant.active !== false);
+  const temVariacoes = produto?.inventory_type === 'variants' && variacoesAtivas.length > 0;
+  const coresDisponiveis = Array.from(new Set(variacoesAtivas.map((variant) => variant.color).filter((color): color is string => Boolean(color))));
+  const precisaCor = temVariacoes && coresDisponiveis.length > 0;
+  const tamanhosDisponiveis = temVariacoes
+    ? Array.from(new Set(variacoesAtivas
+        .filter((variant) => !precisaCor || variant.color === corSelecionada)
+        .filter((variant) => variant.stock > 0)
+        .map((variant) => variant.size)
+        .filter((size): size is string => Boolean(size))))
+    : (produto?.sizes ?? []);
+  const precisaTamanho = tamanhosDisponiveis.length > 0 || (temVariacoes && variacoesAtivas.some((variant) => Boolean(variant.size)));
+  const variacaoSelecionada = temVariacoes
+    ? variacoesAtivas.find((variant) =>
+        (!precisaCor || variant.color === corSelecionada) &&
+        (!precisaTamanho || variant.size === tamanhoSelecionado) &&
+        variant.stock > 0)
+    : undefined;
+  const estoqueSelecionado = temVariacoes ? (variacaoSelecionada?.stock ?? 0) : (produto?.stock ?? 0);
+  const podeComprar = !semEstoque && (!temVariacoes || Boolean(variacaoSelecionada));
 
   return (
     <>
@@ -540,159 +611,223 @@ export default function ProdutoPublicoPage() {
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 pb-28 lg:pb-10">
+      <div className="flex min-h-screen flex-col bg-white">
+        <CatalogHeader loja={loja} lojaSlug={lojaSlug} hideSearch />
 
-        {/* Breadcrumb */}
-        <nav className="flex items-center gap-1 text-sm text-gray-500 mb-8">
-          <Link href={`/${lojaSlug}`} className="hover:text-orange-600 transition-colors">
-            Início
-          </Link>
-          <span className="mx-1 text-gray-300">/</span>
-          <Link href={`/${lojaSlug}/produtos`} className="hover:text-orange-600 transition-colors">
-            Catálogo
-          </Link>
-          {!loading && produto && (
-            <>
-              <span className="mx-1 text-gray-300">/</span>
-              <span className="text-gray-800 font-medium truncate max-w-[200px]">{produto.name}</span>
-            </>
-          )}
-        </nav>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-7 sm:px-6 lg:px-8 lg:pb-16 lg:pt-9">
 
-        {loading ? (
-          <ProdutoSkeleton />
-        ) : produto ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+          {/* Breadcrumb */}
+          <nav className="mb-8 flex items-center gap-1 text-xs font-medium text-[#7a807b] sm:text-sm">
+            <Link href={`/${lojaSlug}`} className="transition-colors hover:text-[#5d8768]">
+              Início
+            </Link>
+            <span className="mx-1 text-gray-300">/</span>
+            <Link href={`/${lojaSlug}/produtos`} className="transition-colors hover:text-[#5d8768]">
+              Catálogo
+            </Link>
+            {!loading && produto && (
+              <>
+                <span className="mx-1 text-gray-300">/</span>
+                <span className="text-gray-800 font-medium truncate max-w-[200px]">{produto.name}</span>
+              </>
+            )}
+          </nav>
 
-            {/* Galeria — sticky no desktop */}
-            <div className="lg:sticky lg:top-6">
-              <Galeria images={produto.images ?? []} nome={produto.name} />
-            </div>
+          {loading ? (
+            <ProdutoSkeleton />
+          ) : !loading && notFound ? (
+            <ProdutoNotFound lojaSlug={lojaSlug} />
+          ) : produto ? (
+            <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20">
 
-            {/* Detalhes */}
-            <div className="flex flex-col gap-7">
+              {/* Galeria — sticky no desktop */}
+              <div className="lg:sticky lg:top-24">
+                <Galeria images={produto.images ?? []} nome={produto.name} />
+              </div>
 
-              {/* Nome + preço */}
-              <div>
-                <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 leading-tight tracking-tight">
-                  {produto.name}
-                </h1>
-                <div className="mt-4 flex items-end gap-3 flex-wrap">
-                  <span className="text-4xl font-black text-orange-600">
-                    {formatBRL(produto.price)}
-                  </span>
-                  {quantidade > 1 && (
-                    <span className="text-base text-gray-400 font-medium mb-1">
-                      Total: {formatBRL(toFloat(produto.price) * quantidade)}
+              {/* Detalhes */}
+              <div className="flex flex-col gap-7 lg:rounded-[24px] lg:border lg:border-[#e8ebe8] lg:bg-[#fbfcfb] lg:p-8">
+
+                {/* Nome + preço */}
+                <div>
+                  <span className="mb-3 inline-block text-[10px] font-bold uppercase tracking-[0.18em] text-[#6e9d7b]">Seleção da loja</span>
+                  <h1 className="text-3xl font-black leading-tight tracking-[-0.035em] text-[#1b1d1b] sm:text-4xl">
+                    {produto.name}
+                  </h1>
+                  <div className="mt-4 flex items-end gap-3 flex-wrap">
+                    <span className="text-4xl font-black tracking-tight text-[#171717]">
+                      {formatBRL(produto.price)}
+                    </span>
+                    {quantidade > 1 && (
+                      <span className="text-base text-gray-400 font-medium mb-1">
+                        Total: {formatBRL(toFloat(produto.price) * quantidade)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Badge de estoque */}
+                <div>
+                  {semEstoque ? (
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-red-50 text-red-600 text-sm font-semibold">
+                      <span className="size-2 rounded-full bg-red-500 inline-block" />
+                      Sem estoque
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d8e9dc] bg-[#f1f8f3] px-3.5 py-1.5 text-sm font-semibold text-[#557d60]">
+                      <span className="inline-block size-2 rounded-full bg-[#6f9f7c]" />
+                      {estoqueSelecionado === 1 || produto.stock === 1 ? 'Última peça' : `${produto.stock} em estoque`}
                     </span>
                   )}
                 </div>
-              </div>
 
-              {/* Badge de estoque */}
-              <div>
-                {semEstoque ? (
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-red-50 text-red-600 text-sm font-semibold">
-                    <span className="size-2 rounded-full bg-red-500 inline-block" />
-                    Sem estoque
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-green-50 text-green-600 text-sm font-semibold">
-                    <span className="size-2 rounded-full bg-green-500 inline-block" />
-                    {produto.stock > 0 ? `${produto.stock} em estoque` : 'Disponível'}
-                  </span>
+                {/* Descrição */}
+                {produto.description && (
+                  <div>
+                    <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
+                      Descrição
+                    </h2>
+                    <p className="whitespace-pre-line text-sm leading-7 text-[#656b66]">
+                      {produto.description}
+                    </p>
+                  </div>
                 )}
-              </div>
 
-              {/* Descrição */}
-              {produto.description && (
-                <div>
-                  <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
-                    Descrição
-                  </h2>
-                  <p className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">
-                    {produto.description}
-                  </p>
-                </div>
-              )}
+                {(produto.category || produto.sku || Object.keys(produto.attributes ?? {}).length > 0 || produto.made_to_order) && (
+                  <div className="rounded-xl border border-[#e3e9e4] bg-white p-4">
+                    <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-gray-400">Detalhes do produto</h2>
+                    <dl className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">
+                      {produto.category && <><dt className="text-gray-500">Categoria</dt><dd className="font-medium text-gray-800">{produto.category}</dd></>}
+                      {produto.sku && <><dt className="text-gray-500">Código</dt><dd className="font-medium text-gray-800">{produto.sku}</dd></>}
+                      {Object.entries(produto.attributes ?? {}).map(([key, value]) => (
+                        <div key={key} className="contents"><dt className="text-gray-500">{PRODUCT_ATTRIBUTE_LABELS[key] ?? key}</dt><dd className="font-medium text-gray-800">{value}</dd></div>
+                      ))}
+                      {produto.made_to_order && <><dt className="text-gray-500">Produção</dt><dd className="font-medium text-amber-700">Sob encomenda · até {produto.production_days} dias</dd></>}
+                    </dl>
+                  </div>
+                )}
 
-              {/* Seletor de tamanho */}
-              {temSizes && (
-                <div className={shakeTamanho ? 'animate-shake' : ''}>
-                  <SeletorTamanho
-                    sizes={produto.sizes}
-                    selecionado={tamanhoSelecionado}
-                    onChange={(s) => {
-                      setTamanhoSelecionado(s);
-                      setShakeTamanho(false);
-                    }}
-                    shake={false}
+                {precisaCor && (
+                  <div className={shakeTamanho ? 'animate-shake' : ''}>
+                    <SeletorCor
+                      colors={coresDisponiveis}
+                      selecionada={corSelecionada}
+                      onChange={(color) => {
+                        setCorSelecionada(color);
+                        setTamanhoSelecionado(null);
+                        setQuantidade(1);
+                        setShakeTamanho(false);
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* Seletor de tamanho */}
+                {precisaTamanho && (!precisaCor || corSelecionada) && (
+                  <div className={shakeTamanho ? 'animate-shake' : ''}>
+                    <SeletorTamanho
+                      sizes={tamanhosDisponiveis}
+                      selecionado={tamanhoSelecionado}
+                      onChange={(s) => {
+                        setTamanhoSelecionado(s);
+                        setQuantidade(1);
+                        setShakeTamanho(false);
+                      }}
+                      shake={false}
+                    />
+                    {shakeTamanho && (
+                      <p className="mt-2 text-xs text-red-500 font-semibold">
+                        ⚠ Selecione as opções disponíveis antes de continuar.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Seletor de quantidade */}
+                {podeComprar && (
+                  <SeletorQuantidade
+                    quantidade={quantidade}
+                    onChange={setQuantidade}
+                    max={estoqueSelecionado > 0 ? estoqueSelecionado : undefined}
                   />
-                  {shakeTamanho && (
-                    <p className="mt-2 text-xs text-red-500 font-semibold">
-                      ⚠ Selecione um tamanho antes de continuar.
-                    </p>
-                  )}
-                </div>
-              )}
+                )}
 
-              {/* Seletor de quantidade */}
-              {!semEstoque && (
-                <SeletorQuantidade
-                  quantidade={quantidade}
-                  onChange={setQuantidade}
-                  max={produto.stock > 0 ? produto.stock : undefined}
-                />
-              )}
-
-              {/* Botões de ação — visíveis apenas no desktop */}
-              {!semEstoque && (
-                <div className="hidden lg:flex flex-col gap-3 pt-1">
-                  <button
-                    onClick={handleAdicionarCarrinho}
-                    className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 text-base font-bold bg-orange-500 hover:bg-orange-600 text-white rounded-2xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98]"
-                  >
-                    <IconCart className="size-5" />
-                    Adicionar ao carrinho
-                  </button>
-
-                  {loja?.whatsapp ? (
+                {/* Botões de ação — desktop */}
+                {!semEstoque && (
+                  <div className="hidden lg:flex flex-col gap-3 pt-1">
                     <button
-                      onClick={handleWhatsAppClick}
-                      className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-green-500 hover:bg-green-600 text-white rounded-2xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.98]"
+                      onClick={handleAdicionarCarrinho}
+                      className="inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#171717] px-6 py-4 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2b2b2b] hover:shadow-lg active:scale-[0.98]"
                     >
-                      <IconWhatsApp className="size-6" />
-                      Comprar via WhatsApp
+                      <IconCart className="size-5" />
+                      Adicionar ao carrinho
                     </button>
-                  ) : (
-                    <p className="text-sm text-gray-400 text-center py-2">
-                      Contato via WhatsApp não configurado pela loja.
-                    </p>
-                  )}
+
+                    {loja?.whatsapp ? (
+                      <button
+                        onClick={handleWhatsAppClick}
+                        className="inline-flex w-full items-center justify-center gap-3 rounded-xl border border-[#7eaa89] bg-[#D8EDDE] px-6 py-4 text-base font-bold text-[#294b32] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#c3dfca] hover:shadow-lg active:scale-[0.98]"
+                      >
+                        <IconWhatsApp className="size-6" />
+                        Comprar via WhatsApp
+                      </button>
+                    ) : (
+                      <p className="text-sm text-gray-400 text-center py-2">
+                        Contato via WhatsApp não configurado pela loja.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {semEstoque && loja?.whatsapp && (
+                  <button
+                    disabled
+                    className="hidden lg:inline-flex w-full items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-gray-200 text-gray-400 cursor-not-allowed rounded-2xl"
+                  >
+                    <IconWhatsApp className="size-6" />
+                    Produto indisponível
+                  </button>
+                )}
+
+                {/* Mini-badges de confiança */}
+                <div className="flex flex-wrap gap-4 border-t border-[#e7eae7] pt-5">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="size-3.5 text-emerald-500">
+                      <path fillRule="evenodd" d="M16.403 12.652a3 3 0 000-5.304 3 3 0 00-3.75-3.751 3 3 0 00-5.305 0 3 3 0 00-3.751 3.75 3 3 0 000 5.305 3 3 0 003.75 3.751 3 3 0 005.305 0 3 3 0 003.751-3.75zm-2.546-4.46a.75.75 0 00-1.214-.883l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
+                    </svg>
+                    Loja verificada
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="size-3.5 text-[#6f9f7c]">
+                      <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
+                    </svg>
+                    Navegação protegida
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="size-3.5 text-[#6f9f7c]">
+                      <path d="M6.5 3c-1.051 0-2.093.04-3.125.117A1.49 1.49 0 002 4.607V10.5h9V4.606c0-.771-.59-1.43-1.375-1.489A41.35 41.35 0 006.5 3zM2 12v2.5A1.5 1.5 0 003.5 16h.041a3 3 0 015.918 0h.791a.75.75 0 00.75-.75V12H2z" />
+                      <path d="M6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM13.25 5a.75.75 0 00-.75.75v8.514a3.001 3.001 0 014.893 1.44c.37-.275.607-.719.607-1.204v-2.553l-2.25-2.25v-1.5l2.25-2.25V6.25a.75.75 0 00-.75-.75h-4z" />
+                      <path d="M14.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" />
+                    </svg>
+                    Atendimento direto
+                  </span>
                 </div>
-              )}
 
-              {semEstoque && loja?.whatsapp && (
-                <button
-                  disabled
-                  className="hidden lg:inline-flex w-full items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-gray-200 text-gray-400 cursor-not-allowed rounded-2xl"
+                {/* Voltar ao catálogo */}
+                <Link
+                  href={`/${lojaSlug}/produtos`}
+                  className="group inline-flex w-fit items-center gap-1.5 text-sm text-[#686e69] transition-colors hover:text-[#5d8768]"
                 >
-                  <IconWhatsApp className="size-6" />
-                  Produto indisponível
-                </button>
-              )}
-
-              {/* Voltar ao catálogo */}
-              <Link
-                href={`/${lojaSlug}/produtos`}
-                className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-orange-600 transition-colors group w-fit"
-              >
-                <IconChevronLeft className="size-4 group-hover:-translate-x-0.5 transition-transform" />
-                Voltar ao catálogo
-              </Link>
+                  <IconChevronLeft className="size-4 group-hover:-translate-x-0.5 transition-transform" />
+                  Voltar ao catálogo
+                </Link>
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </main>
+
+        <SecureShoppingSection />
+        <LojaFooter loja={loja} lojaSlug={lojaSlug} />
       </div>
 
       {/* Barra de ação sticky no mobile */}
@@ -700,8 +835,6 @@ export default function ProdutoPublicoPage() {
         <BarraAcaoMobile
           produto={produto}
           loja={loja}
-          tamanhoSelecionado={tamanhoSelecionado}
-          quantidade={quantidade}
           onAddCart={handleAdicionarCarrinho}
           onWhatsApp={handleWhatsAppClick}
         />

@@ -14,6 +14,7 @@ RUN apk add --no-cache \
     curl \
     git \
     bash \
+    fcgi \
     supervisor
 
 # Instalar extensões PHP
@@ -40,6 +41,7 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 # Otimizações PHP
 COPY docker/laravel/php.prod.ini $PHP_INI_DIR/conf.d/custom.ini
+COPY docker/laravel/zz-healthcheck.conf /usr/local/etc/php-fpm.d/zz-healthcheck.conf
 
 # Instalar Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

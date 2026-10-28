@@ -1,14 +1,16 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useCarrinho } from '@/hooks/useCarrinho';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
-import { criarPreferenciaMercadoPago, buscarCep, type Endereco } from '@/services/checkout';
+import { criarPreferenciaMercadoPago, buscarCep, type Endereco, type PreferenciaMercadoPago } from '@/services/checkout';
 import type { Tenant, ShippingOption } from '@/types';
 import { getInfoLoja } from '@/services/lojaPublica';
 import { formatBRL, toFloat, formatCEP } from '@/lib/formatters';
 import ShippingCalculator from '@/components/loja/ShippingCalculator';
+import { isAxiosError } from 'axios';
+import { getTrackingContext, trackFunnelEvent } from '@/services/funnelAnalytics';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -36,7 +38,7 @@ export default function CheckoutPage() {
   const lojaSlug = params?.slug as string;
 
   const { customer, isLoggedIn, loading: authLoading } = useCustomerAuth(lojaSlug);
-  const { items, totalValor, limparCarrinho } = useCarrinho(lojaSlug);
+  const { items, totalValor, removerProdutos, limparCarrinho } = useCarrinho(lojaSlug);
 
   const [loja, setLoja] = useState<Tenant | null>(null);
   const [loadingLoja, setLoadingLoja] = useState(true);
@@ -54,9 +56,16 @@ export default function CheckoutPage() {
 
   const [processandoPagamento, setProcessandoPagamento] = useState(false);
   const [erro, setErro] = useState('');
+  const [nome, setNome] = useState('');
+  const [email, setEmail] = useState('');
+  const [telefone, setTelefone] = useState('');
 
   // Frete
   const [freteSelecionado, setFreteSelecionado] = useState<ShippingOption | null>(null);
+  const [formaPagamento, setFormaPagamento] = useState<'pix' | 'checkout'>('pix');
+  const [pixGerado, setPixGerado] = useState<PreferenciaMercadoPago | null>(null);
+  const [pixCopiado, setPixCopiado] = useState(false);
+  const checkoutTracked = useRef(false);
 
   // Carregar loja
   useEffect(() => {
@@ -76,19 +85,26 @@ export default function CheckoutPage() {
       .finally(() => setLoadingLoja(false));
   }, [lojaSlug, router]);
 
-  // Redirecionar se não estiver logado
   useEffect(() => {
-    if (!authLoading && !isLoggedIn) {
-      router.push(`/${lojaSlug}/entrar?redirect=checkout`);
+    if (customer) {
+      setNome(customer.name || '');
+      setEmail(customer.email || '');
+      setTelefone(customer.phone || '');
     }
-  }, [authLoading, isLoggedIn, lojaSlug, router]);
+  }, [customer]);
 
   // Redirecionar se carrinho vazio
   useEffect(() => {
-    if (!authLoading && items.length === 0) {
+    if (!authLoading && items.length === 0 && !pixGerado) {
       router.push(`/${lojaSlug}/produtos`);
     }
-  }, [items, authLoading, lojaSlug, router]);
+  }, [items, authLoading, lojaSlug, router, pixGerado]);
+
+  useEffect(() => {
+    if (authLoading || items.length === 0 || checkoutTracked.current) return;
+    checkoutTracked.current = true;
+    trackFunnelEvent(lojaSlug, 'checkout_start').catch(() => {});
+  }, [authLoading, isLoggedIn, items.length, lojaSlug]);
 
   async function handleBuscarCep() {
     const cepLimpo = cep.replace(/\D/g, '');
@@ -117,19 +133,23 @@ export default function CheckoutPage() {
   async function handleFinalizarCompra() {
     setErro('');
 
-    // Validações
-    if (!cep || !rua || !numero || !bairro || !cidade || !estado) {
-      setErro('Preencha todos os campos do endereço.');
-      return;
-    }
-
     if (!freteSelecionado) {
       setErro('Selecione uma opção de frete para continuar.');
       return;
     }
 
+    if (freteSelecionado.method !== 'pickup' && (!cep || !rua || !numero || !bairro || !cidade || !estado)) {
+      setErro('Preencha todos os campos do endereço.');
+      return;
+    }
+
     if (items.length === 0) {
       setErro('Seu carrinho está vazio.');
+      return;
+    }
+
+    if (!isLoggedIn && (!nome.trim() || !email.trim() || !telefone.trim())) {
+      setErro('Preencha nome, e-mail e telefone para continuar.');
       return;
     }
 
@@ -140,10 +160,18 @@ export default function CheckoutPage() {
         items: items.map((item) => ({
           product_id: item.product_id,
           quantity: item.quantity,
+          variant_id: item.variant_id,
+          size: item.size,
+          color: item.color,
         })),
+        ...(isLoggedIn ? {} : {
+          customer_name: nome.trim(),
+          customer_email: email.trim(),
+          customer_phone: telefone.trim(),
+        }),
         
         // Dados de frete
-        shipping_method: freteSelecionado.name,
+        shipping_method: freteSelecionado.method ?? 'national',
         shipping_service: freteSelecionado.name,
         shipping_cost: freteSelecionado.price,
         shipping_delivery_days: freteSelecionado.delivery_time,
@@ -157,6 +185,8 @@ export default function CheckoutPage() {
         shipping_bairro: bairro,
         shipping_cidade: cidade,
         shipping_estado: estado,
+        ...getTrackingContext(lojaSlug),
+        payment_method: formaPagamento,
       });
 
       // Salvar endereço e order_id no localStorage para recuperar depois
@@ -164,10 +194,19 @@ export default function CheckoutPage() {
         cep, rua, numero, complemento, bairro, cidade, estado,
       }));
       localStorage.setItem(`checkout_order_id_${lojaSlug}`, preferencia.order_id);
+      if (!isLoggedIn) localStorage.setItem(`checkout_phone_${lojaSlug}`, telefone.trim());
 
+      if (preferencia.payment_type === 'pix' && preferencia.qr_code) {
+        setPixGerado(preferencia);
+        limparCarrinho();
+        return;
+      }
+
+      if (!preferencia.init_point) throw new Error('Link de pagamento não retornado.');
       window.location.href = preferencia.init_point;
-    } catch (error: any) {
-      setErro(error.response?.data?.message || 'Erro ao processar pagamento. Tente novamente.');
+    } catch (error: unknown) {
+      const message = isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
+      setErro(message || 'Erro ao processar pagamento. Tente novamente.');
       setProcessandoPagamento(false);
     }
   }
@@ -183,7 +222,38 @@ export default function CheckoutPage() {
     );
   }
 
-  if (!isLoggedIn || items.length === 0) {
+  if (pixGerado?.qr_code) {
+    const qrImage = pixGerado.qr_code_base64
+      ? `data:image/png;base64,${pixGerado.qr_code_base64}`
+      : null;
+    const shareText = encodeURIComponent(`Pix do pedido ${pixGerado.order_id}\n\nCopia e cola:\n${pixGerado.qr_code}`);
+
+    return (
+      <div className="mx-auto max-w-lg px-4 py-10 sm:px-6">
+        <div className="rounded-3xl border border-[#dce8df] bg-white p-6 text-center shadow-[0_18px_55px_rgba(41,75,50,0.10)] sm:p-8">
+          <span className="mb-3 inline-block text-xs font-bold uppercase tracking-[0.18em] text-[#6f9f7c]">Pedido reservado</span>
+          <h1 className="text-3xl font-black tracking-tight text-[#1b1d1b]">Pague com Pix</h1>
+          <p className="mt-2 text-sm leading-6 text-gray-500">Seu estoque está reservado por 30 minutos. A confirmação acontece automaticamente.</p>
+          {qrImage && <img src={qrImage} alt="QR Code Pix" className="mx-auto my-6 size-64 rounded-2xl border border-gray-100" />}
+          <div className="mt-5 rounded-xl bg-[#f5f8f6] p-3 text-left">
+            <p className="mb-1 text-xs font-semibold text-gray-500">Pix copia e cola</p>
+            <p className="line-clamp-3 break-all font-mono text-xs text-gray-700">{pixGerado.qr_code}</p>
+          </div>
+          <button type="button" onClick={async () => { await navigator.clipboard.writeText(pixGerado.qr_code!); setPixCopiado(true); }}
+            className="mt-4 w-full rounded-xl bg-[#171717] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#2b2b2b]">
+            {pixCopiado ? 'Código copiado!' : 'Copiar código Pix'}
+          </button>
+          <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noreferrer"
+            className="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-[#9fc1a7] bg-[#eef7f0] px-5 py-3 text-sm font-bold text-[#31543a]">
+            Compartilhar pelo WhatsApp
+          </a>
+          <p className="mt-5 text-xs text-gray-400">Pedido: {pixGerado.order_id}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
     return null;
   }
 
@@ -205,16 +275,35 @@ export default function CheckoutPage() {
           {/* Dados do cliente */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-4">Dados do cliente</h2>
-            <div className="space-y-2 text-sm">
+            {isLoggedIn ? <div className="space-y-2 text-sm">
               <p><span className="font-medium text-gray-600">Nome:</span> {customer?.name}</p>
               <p><span className="font-medium text-gray-600">E-mail:</span> {customer?.email}</p>
               <p><span className="font-medium text-gray-600">Telefone:</span> {customer?.phone}</p>
-            </div>
+            </div> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="cliente-nome" className="block text-sm font-medium text-gray-700 mb-1.5">Nome</label>
+                <input id="cliente-nome" value={nome} onChange={(e) => setNome(e.target.value)} className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label htmlFor="cliente-email" className="block text-sm font-medium text-gray-700 mb-1.5">E-mail</label>
+                <input id="cliente-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label htmlFor="cliente-telefone" className="block text-sm font-medium text-gray-700 mb-1.5">Telefone</label>
+                <input id="cliente-telefone" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg text-sm" />
+              </div>
+            </div>}
           </div>
 
           {/* Endereço de entrega */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Endereço de entrega</h2>
+            <h2 className="text-lg font-bold text-gray-900 mb-4">{freteSelecionado?.method === 'pickup' ? 'Retirada no local' : 'Endereço de entrega'}</h2>
+
+            {freteSelecionado?.method === 'pickup' && (
+              <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                Você não precisa informar endereço. A loja confirmará os detalhes da retirada após o pagamento.
+              </p>
+            )}
 
             {erro && (
               <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">
@@ -222,7 +311,7 @@ export default function CheckoutPage() {
               </div>
             )}
 
-            <div className="space-y-4">
+            <div className={freteSelecionado?.method === 'pickup' ? 'hidden' : 'space-y-4'}>
               {/* CEP */}
               <div>
                 <label htmlFor="cep" className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -352,6 +441,7 @@ export default function CheckoutPage() {
             
             <ShippingCalculator
               lojaSlug={lojaSlug}
+              tenant={loja}
               items={items.map((item) => ({
                 product_id: item.product_id,
                 quantity: item.quantity,
@@ -359,6 +449,7 @@ export default function CheckoutPage() {
               cep={cep}
               onShippingSelect={setFreteSelecionado}
               selectedShipping={freteSelecionado}
+              onInvalidProducts={removerProdutos}
             />
           </div>
         </div>
@@ -409,17 +500,31 @@ export default function CheckoutPage() {
             </div>
 
             {/* Botão pagar */}
+            <div className="mb-4 space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Forma de pagamento</p>
+              <button type="button" onClick={() => setFormaPagamento('pix')}
+                className={`w-full rounded-xl border p-3 text-left ${formaPagamento === 'pix' ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500' : 'border-gray-200'}`}>
+                <span className="block text-sm font-bold text-gray-900">Pix — aprovação rápida</span>
+                <span className="text-xs text-gray-500">QR Code e código copia e cola nesta tela</span>
+              </button>
+              <button type="button" onClick={() => setFormaPagamento('checkout')}
+                className={`w-full rounded-xl border p-3 text-left ${formaPagamento === 'checkout' ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200'}`}>
+                <span className="block text-sm font-bold text-gray-900">Cartão e outras opções</span>
+                <span className="text-xs text-gray-500">Pagamento no ambiente do Mercado Pago</span>
+              </button>
+            </div>
+
             <button
               onClick={handleFinalizarCompra}
               disabled={processandoPagamento || !freteSelecionado}
               className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-blue-600 hover:bg-blue-700 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
             >
               <IconCreditCard className="size-6" />
-              {processandoPagamento ? 'Processando...' : 'Pagar com Mercado Pago'}
+              {processandoPagamento ? 'Processando...' : formaPagamento === 'pix' ? 'Gerar Pix' : 'Continuar para pagamento'}
             </button>
 
             <p className="text-xs text-gray-400 text-center mt-4 leading-relaxed">
-              Você será redirecionado para o ambiente seguro do Mercado Pago.
+              {formaPagamento === 'pix' ? 'O pedido será confirmado automaticamente após o pagamento.' : 'Você será redirecionado para o ambiente seguro do Mercado Pago.'}
             </p>
           </div>
         </div>

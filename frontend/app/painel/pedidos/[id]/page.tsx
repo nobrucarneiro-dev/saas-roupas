@@ -40,6 +40,12 @@ const STATUS_CONFIG: Record<OrderStatus, StatusConfig> = {
     dot: 'bg-orange-500',
     step: 0,
   },
+  pending_payment: {
+    label: 'Aguardando pagamento',
+    badge: 'bg-amber-50 text-amber-700',
+    dot: 'bg-amber-500',
+    step: 0,
+  },
   paid: {
     label: 'Pago',
     badge: 'bg-green-50 text-green-700',
@@ -66,7 +72,7 @@ const STATUS_CONFIG: Record<OrderStatus, StatusConfig> = {
   },
 };
 
-const STATUS_SEQUENCE: OrderStatus[] = ['new', 'paid', 'shipped', 'delivered'];
+const STATUS_SEQUENCE: OrderStatus[] = ['new', 'pending_payment', 'paid', 'shipped', 'delivered'];
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -245,6 +251,7 @@ function ItemRow({ item }: { item: OrderItem }) {
         <p className="text-xs text-gray-400 mt-0.5">
           {formatCurrency(item.price)} × {item.quantity}
         </p>
+        {(item.size || item.color) && <p className="mt-1 text-xs font-medium text-[#5d8768]">{[item.size && `Tam. ${item.size}`, item.color && `Cor ${item.color}`].filter(Boolean).join(' • ')}</p>}
       </div>
       <div className="text-sm font-semibold text-gray-900 whitespace-nowrap">
         {formatCurrency(item.price * item.quantity)}
@@ -365,7 +372,12 @@ export default function DetalhePedidoPage() {
   };
 
   const whatsappLink = pedido
-    ? `https://wa.me/${pedido.customer_phone.replace(/\D/g, '')}`
+    ? `https://wa.me/${pedido.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent([
+        `Olá, ${pedido.customer_name}! Sobre seu pedido #${pedido.id.slice(0, 8).toUpperCase()}:`,
+        ...(pedido.items ?? []).map((item) => `• ${item.quantity}x ${item.product?.name ?? item.product_id.slice(0, 8)}`),
+        `Total: ${formatCurrency(pedido.total)}`,
+        'Como posso ajudar?',
+      ].join('\n'))}`
     : null;
 
   if (loading) {
@@ -512,6 +524,7 @@ export default function DetalhePedidoPage() {
                 <IconHash />
                 <span className="text-xs font-mono text-gray-400">{pedido.id}</span>
               </div>
+              {pedido.source && <div className="rounded-lg bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700">Origem: {pedido.source}</div>}
             </div>
             {whatsappLink && (
               <div className="px-6 pb-4">
@@ -541,7 +554,7 @@ export default function DetalhePedidoPage() {
                 onUpdate={handleUpdateStatus}
               />
 
-              {pedido.status === 'new' && isPlusPlan && (
+              {['new', 'pending_payment'].includes(pedido.status) && isPlusPlan && (
                 <button
                   onClick={handleGerarLinkPagamento}
                   disabled={checkoutLoading}
@@ -559,6 +572,20 @@ export default function DetalhePedidoPage() {
               )}
             </div>
           </div>
+
+          {pedido.status_history && pedido.status_history.length > 0 && (
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+              <div className="border-b border-gray-100 px-6 py-4"><h2 className="text-sm font-semibold text-gray-900">Histórico</h2></div>
+              <div className="space-y-3 px-6 py-4">
+                {pedido.status_history.map((entry) => (
+                  <div key={entry.id} className="text-xs text-gray-500">
+                    <p><span className="font-semibold text-gray-700">{entry.responsible}</span> alterou para {STATUS_CONFIG[entry.to_status]?.label ?? entry.to_status}</p>
+                    <p className="mt-0.5 text-gray-400">{formatDate(entry.created_at)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { ReviewForm } from '@/types';
 import { criarReview } from '@/services/lojaPublica';
+import { isAxiosError } from 'axios';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -78,8 +79,9 @@ export function ModalAvaliacao({ slug, produtoId, onClose, onSuccess }: ModalAva
         onSuccess();
         onClose();
       }, 2000);
-    } catch (err: any) {
-      const message = err?.response?.data?.message || 'Erro ao enviar avaliação. Tente novamente.';
+    } catch (err: unknown) {
+      const message = (isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined)
+        || 'Erro ao enviar avaliação. Tente novamente.';
       setError(message);
     } finally {
       setLoading(false);

@@ -12,7 +12,7 @@ class Tenant extends Model
 
     protected $keyType = 'string';
     public $incrementing = false;
-    public $timestamps = false;
+    public $timestamps = true;
 
     protected $fillable = [
         'name',
@@ -22,6 +22,7 @@ class Tenant extends Model
         'logo',
         'active',
         'plan',
+        'business_segment',
         
         // Configurações de frete
         'shipping_origin_cep',
@@ -29,6 +30,12 @@ class Tenant extends Model
         'shipping_default_height',
         'shipping_default_width',
         'shipping_default_length',
+        'shipping_pickup_enabled',
+        'shipping_pickup_address',
+        'shipping_local_enabled',
+        'shipping_local_fee',
+        'shipping_arrange_enabled',
+        'shipping_national_enabled',
     ];
 
     protected function casts(): array
@@ -36,13 +43,13 @@ class Tenant extends Model
         return [
             'active'                    => 'boolean',
             'shipping_default_weight'   => 'decimal:2',
+            'shipping_pickup_enabled'   => 'boolean',
+            'shipping_local_enabled'    => 'boolean',
+            'shipping_local_fee'        => 'decimal:2',
+            'shipping_arrange_enabled'  => 'boolean',
+            'shipping_national_enabled' => 'boolean',
             'created_at'                => 'datetime',
         ];
-    }
-
-    public function customers(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(Customer::class);
     }
 
     public function reviews(): \Illuminate\Database\Eloquent\Relations\HasMany
@@ -109,4 +116,3 @@ class Tenant extends Model
         return $this->active === true;
     }
 }
-

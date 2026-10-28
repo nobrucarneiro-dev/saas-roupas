@@ -17,8 +17,15 @@ class UpdateLojaRequest extends FormRequest
             'name'                 => ['sometimes', 'required', 'string', 'max:255'],
             'whatsapp'             => ['sometimes', 'required', 'string', 'max:20'],
             'instagram'            => ['sometimes', 'nullable', 'string', 'max:100'],
+            'business_segment'     => ['sometimes', 'required', 'string', 'in:fashion,crafts,auto_parts,beauty'],
             'logo'                 => ['sometimes', 'file', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
-            'shipping_origin_cep'  => ['sometimes', 'required', 'string', 'size:8', 'regex:/^\d{8}$/'],
+            'shipping_origin_cep'  => ['sometimes', 'nullable', 'string', 'size:8', 'regex:/^\d{8}$/'],
+            'shipping_pickup_enabled' => ['sometimes', 'boolean'],
+            'shipping_pickup_address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'shipping_local_enabled' => ['sometimes', 'boolean'],
+            'shipping_local_fee' => ['sometimes', 'numeric', 'min:0', 'max:99999.99'],
+            'shipping_arrange_enabled' => ['sometimes', 'boolean'],
+            'shipping_national_enabled' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -30,7 +37,6 @@ class UpdateLojaRequest extends FormRequest
             'logo.file'                    => 'O logo deve ser um arquivo válido.',
             'logo.max'                     => 'O logo não pode ter mais de 2 MB.',
             'logo.mimes'                   => 'Formato de logo inválido. Use JPG, JPEG, PNG ou WebP.',
-            'shipping_origin_cep.required' => 'O CEP de origem é obrigatório para cálculo de frete.',
             'shipping_origin_cep.size'     => 'O CEP deve ter 8 dígitos.',
             'shipping_origin_cep.regex'    => 'CEP inválido. Use apenas números (8 dígitos).',
         ];

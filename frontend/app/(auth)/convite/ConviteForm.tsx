@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { aceitarConvite } from '@/services/auth';
 import { isAxiosError } from 'axios';
 
@@ -87,12 +88,12 @@ export default function ConviteForm() {
           Solicite um novo convite ao administrador da plataforma.
         </div>
 
-        <a
+        <Link
           href="/login"
           className="block w-full py-2.5 px-4 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-sm font-medium rounded-lg transition-colors text-center"
         >
           Ir para o login
-        </a>
+        </Link>
       </div>
     );
   }
@@ -238,9 +239,9 @@ export default function ConviteForm() {
 
       <p className="text-center text-sm text-gray-500">
         Já tem conta?{' '}
-        <a href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
+        <Link href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
           Entrar
-        </a>
+        </Link>
       </p>
     </form>
   );

@@ -20,12 +20,20 @@ class EquipeController extends Controller
         $tenantId = $request->user()->tenant_id;
 
         $membros = User::where('tenant_id', $tenantId)
-            ->where('role', 'tenant_member')
+            ->whereIn('role', ['tenant_owner', 'tenant_member'])
             ->orderBy('name')
             ->get();
 
+        $convitesPendentes = Invitation::where('tenant_id', $tenantId)
+            ->pending()
+            ->orderByDesc('created_at')
+            ->get(['id', 'tenant_id', 'email', 'role', 'expires_at', 'created_at']);
+
         return response()->json([
-            'data'    => UserResource::collection($membros),
+            'data'    => [
+                'membros' => UserResource::collection($membros),
+                'convites_pendentes' => $convitesPendentes,
+            ],
             'message' => 'Equipe carregada com sucesso.',
             'status'  => 200,
         ]);

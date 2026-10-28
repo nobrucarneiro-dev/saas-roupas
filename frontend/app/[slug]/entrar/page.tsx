@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import Link from 'next/link';
+import { isAxiosError } from 'axios';
 
 // ─── Ícones ───────────────────────────────────────────────────────────────────
 
@@ -54,8 +55,9 @@ export default function EntrarPage() {
       } else {
         router.push(`/${lojaSlug}`);
       }
-    } catch (error: any) {
-      setErro(error.response?.data?.message || 'Erro ao fazer login. Verifique suas credenciais.');
+    } catch (error: unknown) {
+      const message = isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
+      setErro(message || 'Erro ao fazer login. Verifique suas credenciais.');
     } finally {
       setLoading(false);
     }
@@ -91,8 +93,9 @@ export default function EntrarPage() {
       } else {
         router.push(`/${lojaSlug}`);
       }
-    } catch (error: any) {
-      setErro(error.response?.data?.message || 'Erro ao criar conta. Tente novamente.');
+    } catch (error: unknown) {
+      const message = isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : undefined;
+      setErro(message || 'Erro ao criar conta. Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -180,6 +183,14 @@ export default function EntrarPage() {
                     className="w-full px-4 py-2.5 text-gray-900 bg-white border border-gray-300 rounded-lg placeholder:text-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                     placeholder="••••••••"
                   />
+                  <div className="mt-2 text-right">
+                    <Link
+                      href={`/${lojaSlug}/esqueci-senha`}
+                      className="text-sm font-medium text-indigo-600 hover:text-indigo-700 hover:underline"
+                    >
+                      Esqueci minha senha
+                    </Link>
+                  </div>
                 </div>
 
                 <button

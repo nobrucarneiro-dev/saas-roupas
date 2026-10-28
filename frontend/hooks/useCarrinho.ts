@@ -8,12 +8,15 @@ export interface CarrinhoItem {
   product_price: number;
   product_slug: string;
   imagem?: string;
+  variant_id?: string;
   size?: string;
+  color?: string;
+  available_stock?: number;
   quantity: number;
 }
 
 // Função auxiliar para garantir que price seja sempre number
-function parsePrice(value: any): number {
+function parsePrice(value: unknown): number {
   const parsed = parseFloat(String(value));
   return isNaN(parsed) ? 0 : parsed;
 }
@@ -80,7 +83,7 @@ export function useCarrinho(lojaSlug: string) {
   }, [lojaSlug]);
 
   useEffect(() => {
-    carregarCarrinho();
+    queueMicrotask(carregarCarrinho);
   }, [carregarCarrinho]);
 
   // Ouvir evento de atualização do carrinho para sincronizar entre componentes
@@ -97,7 +100,7 @@ export function useCarrinho(lojaSlug: string) {
     (novoItem: CarrinhoItem) => {
       setItems((prev) => {
         const chave = (item: CarrinhoItem) =>
-          `${item.product_id}__${item.size ?? ''}`;
+          `${item.product_id}__${item.variant_id ?? ''}__${item.size ?? ''}__${item.color ?? ''}`;
 
         // Garantir que o preço seja sempre um número válido
         const itemComPrecoValido = {
@@ -122,10 +125,27 @@ export function useCarrinho(lojaSlug: string) {
   );
 
   const removerItem = useCallback(
-    (productId: string, size?: string) => {
+    (productId: string, variantId?: string, size?: string, color?: string) => {
       setItems((prev) => {
         const atualizado = prev.filter(
-          (i) => !(i.product_id === productId && i.size === size),
+          (i) => !(i.product_id === productId && i.variant_id === variantId && i.size === size && i.color === color),
+        );
+        salvarCarrinho(lojaSlug, atualizado);
+        return atualizado;
+      });
+    },
+    [lojaSlug],
+  );
+
+  const alterarQuantidade = useCallback(
+    (productId: string, variantId: string | undefined, size: string | undefined, color: string | undefined, quantity: number) => {
+      if (quantity < 1) return;
+
+      setItems((prev) => {
+        const atualizado = prev.map((item) =>
+          item.product_id === productId && item.variant_id === variantId && item.size === size && item.color === color
+            ? { ...item, quantity }
+            : item,
         );
         salvarCarrinho(lojaSlug, atualizado);
         return atualizado;
@@ -139,11 +159,33 @@ export function useCarrinho(lojaSlug: string) {
     setItems([]);
   }, [lojaSlug]);
 
+  const removerProdutos = useCallback(
+    (productIds: string[]) => {
+      const ids = new Set(productIds);
+
+      setItems((prev) => {
+        const atualizado = prev.filter((item) => !ids.has(item.product_id));
+        salvarCarrinho(lojaSlug, atualizado);
+        return atualizado;
+      });
+    },
+    [lojaSlug],
+  );
+
   const totalItens = items.reduce((acc, i) => acc + i.quantity, 0);
   const totalValor = items.reduce((acc, i) => {
     const preco = parsePrice(i.product_price);
     return acc + (preco * i.quantity);
   }, 0);
 
-  return { items, totalItens, totalValor, adicionarItem, removerItem, limparCarrinho };
+  return {
+    items,
+    totalItens,
+    totalValor,
+    adicionarItem,
+    alterarQuantidade,
+    removerItem,
+    removerProdutos,
+    limparCarrinho,
+  };
 }

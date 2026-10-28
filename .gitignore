@@ -53,6 +53,7 @@ backend/storage/pail/
 # -------------------------------------------
 frontend/node_modules/
 frontend/.next/
+/.next/
 frontend/out/
 frontend/build/
 frontend/.env*
@@ -164,3 +165,5 @@ $RECYCLE.BIN/
 # -------------------------------------------
 .phpunit.result.cache
 .phpunit.cache
+.claude/
+ACESSOS_TESTE.md

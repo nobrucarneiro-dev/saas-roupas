@@ -36,6 +36,11 @@ const STATUS_CONFIG: Record<OrderStatus, StatusConfig> = {
     badge: 'bg-orange-50 text-orange-700',
     dot: 'bg-orange-500',
   },
+  pending_payment: {
+    label: 'Aguardando pagamento',
+    badge: 'bg-amber-50 text-amber-700',
+    dot: 'bg-amber-500',
+  },
   paid: {
     label: 'Pago',
     badge: 'bg-green-50 text-green-700',
@@ -60,6 +65,7 @@ const STATUS_CONFIG: Record<OrderStatus, StatusConfig> = {
 
 const STATUS_OPTIONS: Array<{ value: OrderStatus; label: string }> = [
   { value: 'new', label: 'Novo' },
+  { value: 'pending_payment', label: 'Aguardando pagamento' },
   { value: 'paid', label: 'Pago' },
   { value: 'shipped', label: 'Enviado' },
   { value: 'delivered', label: 'Entregue' },
@@ -67,6 +73,7 @@ const STATUS_OPTIONS: Array<{ value: OrderStatus; label: string }> = [
 
 const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
   new: 'paid',
+  pending_payment: 'paid',
   paid: 'shipped',
   shipped: 'delivered',
 };

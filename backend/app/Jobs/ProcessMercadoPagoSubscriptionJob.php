@@ -12,10 +12,12 @@ class ProcessMercadoPagoSubscriptionJob implements ShouldQueue
 {
     use Queueable;
 
-    public string $queue = 'payments';
     public int $tries = 5;
 
-    public function __construct(public readonly string $preapprovalId) {}
+    public function __construct(public readonly string $preapprovalId)
+    {
+        $this->onQueue('payments');
+    }
 
     public function backoff(): array
     {

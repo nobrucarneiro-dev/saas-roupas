@@ -48,3 +48,19 @@ export async function getCustomerMe(slug: string): Promise<Customer | null> {
     return null;
   }
 }
+
+export async function customerForgotPassword(slug: string, email: string): Promise<void> {
+  await api.post(`/api/${slug}/auth/esqueci-senha`, { email });
+}
+
+export async function customerResetPassword(
+  slug: string,
+  data: {
+    token: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+  },
+): Promise<void> {
+  await api.post(`/api/${slug}/auth/resetar-senha`, data);
+}

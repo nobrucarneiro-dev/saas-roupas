@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Painel;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreProdutoRequest extends FormRequest
 {
@@ -19,10 +20,22 @@ class StoreProdutoRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'sizes'       => ['nullable', 'array'],
             'sizes.*'     => ['string', 'max:20'],
+            'inventory_type' => ['nullable', 'in:simple,unique,variants'],
+            'sku'         => ['nullable', 'string', 'max:80', Rule::unique('products', 'sku')->where('tenant_id', $this->user()->tenant_id)],
+            'barcode'     => ['nullable', 'string', 'max:80', Rule::unique('products', 'barcode')->where('tenant_id', $this->user()->tenant_id)],
+            'category'    => ['nullable', 'string', 'max:100'],
+            'attributes'  => ['nullable', 'array:gender,material,fit,personalization_options,brand,part_number,vehicle_make,vehicle_model,year_start,year_end,side,product_type,fragrance_family,concentration,volume_ml,target_audience,skin_type,anvisa_registration'],
+            'attributes.*' => ['nullable', 'string', 'max:255'],
+            'made_to_order' => ['nullable', 'boolean'],
+            'production_days' => ['nullable', 'integer', 'min:1', 'max:365', 'required_if:made_to_order,true'],
+            'variants' => ['required_if:inventory_type,variants', 'nullable', 'array'],
+            'variants.*.size' => ['nullable', 'string', 'max:50'],
+            'variants.*.color' => ['nullable', 'string', 'max:80'],
+            'variants.*.stock' => ['required_with:variants', 'integer', 'min:0'],
             'stock'       => ['nullable', 'integer', 'min:0'],
             'active'      => ['nullable', 'boolean'],
             'images'      => ['nullable', 'array', 'max:5'],
-            'images.*'    => ['file', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
+            'images.*'    => ['string', 'url', 'max:2048'],
         ];
     }
 
@@ -38,9 +51,8 @@ class StoreProdutoRequest extends FormRequest
             'stock.min'       => 'O estoque não pode ser negativo.',
             'images.array'    => 'O campo imagens deve ser um array.',
             'images.max'      => 'Máximo de 5 imagens por produto.',
-            'images.*.file'   => 'Cada item em imagens deve ser um arquivo válido.',
             'images.*.max'    => 'Cada imagem não pode ter mais de 2 MB.',
-            'images.*.mimes'  => 'Formato inválido. Use JPG, JPEG, PNG ou WebP.',
+            'images.*.url'    => 'Cada imagem deve ter uma URL válida.',
         ];
     }
 }

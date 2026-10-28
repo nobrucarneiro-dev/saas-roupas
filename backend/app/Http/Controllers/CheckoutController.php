@@ -6,6 +6,8 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Tenant;
+use App\Models\FunnelEvent;
+use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,21 +18,13 @@ class CheckoutController extends Controller
 {
     /**
      * Persiste Order + OrderItems + Payment, então cria preferência no Mercado Pago.
-     * Requer middleware 'customer' (Customer autenticado) e plano Plus ativo no tenant.
+     * Aceita visitante (dados de contato no payload) ou Customer autenticado.
      *
      * POST /api/{slug}/checkout/criar-preferencia
      */
-    public function criarPreferencia(Request $request, string $slug): JsonResponse
+    public function criarPreferencia(Request $request, string $slug, InventoryService $inventory): JsonResponse
     {
         $customer = auth('customer')->user();
-        
-        if (!$customer) {
-            Log::warning('Tentativa de checkout sem autenticação', ['slug' => $slug]);
-            return response()->json([
-                'message' => 'Você precisa estar logado para finalizar a compra.',
-                'status'  => 'error',
-            ], 401);
-        }
 
         $tenant = Tenant::where('slug', $slug)->first();
         
@@ -62,23 +56,63 @@ class CheckoutController extends Controller
             'items'              => 'required|array|min:1',
             'items.*.product_id' => 'required|uuid',
             'items.*.quantity'   => 'required|integer|min:1',
+            'items.*.variant_id' => 'nullable|uuid',
+            'items.*.size'       => 'nullable|string|max:50',
+            'items.*.color'      => 'nullable|string|max:80',
+            'payment_method'     => 'nullable|string|in:checkout,pix',
             
             // Dados de frete
-            'shipping_method' => 'nullable|string',
+            'shipping_method' => 'nullable|string|in:pickup,local,arrange,national',
             'shipping_service' => 'nullable|string',
             'shipping_cost' => 'nullable|numeric|min:0',
             'shipping_delivery_days' => 'nullable|integer',
             'shipping_company' => 'nullable|string',
             
             // Endereço de entrega
-            'shipping_cep' => 'required|string|min:8|max:9',
-            'shipping_rua' => 'required|string|max:255',
-            'shipping_numero' => 'required|string|max:50',
+            'shipping_cep' => 'nullable|required_unless:shipping_method,pickup|string|min:8|max:9',
+            'shipping_rua' => 'nullable|required_unless:shipping_method,pickup|string|max:255',
+            'shipping_numero' => 'nullable|required_unless:shipping_method,pickup|string|max:50',
             'shipping_complemento' => 'nullable|string|max:255',
-            'shipping_bairro' => 'required|string|max:100',
-            'shipping_cidade' => 'required|string|max:100',
-            'shipping_estado' => 'required|string|size:2',
+            'shipping_bairro' => 'nullable|required_unless:shipping_method,pickup|string|max:100',
+            'shipping_cidade' => 'nullable|required_unless:shipping_method,pickup|string|max:100',
+            'shipping_estado' => 'nullable|required_unless:shipping_method,pickup|string|size:2',
+            'tracking_source' => ['nullable', 'string', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/'],
+            'tracking_visitor_id' => ['nullable', 'uuid'],
+            ...($customer ? [] : [
+                'customer_name' => 'required|string|max:255',
+                'customer_email' => 'required|email|max:255',
+                'customer_phone' => 'required|string|min:10|max:30',
+            ]),
         ]);
+
+        $validated['shipping_method'] = $validated['shipping_method'] ?? 'national';
+        $delivery = match ($validated['shipping_method']) {
+            'pickup' => $tenant->shipping_pickup_enabled
+                ? ['cost' => 0, 'service' => 'Retirada no local', 'company' => $tenant->name]
+                : null,
+            'local' => $tenant->shipping_local_enabled
+                ? ['cost' => (float) $tenant->shipping_local_fee, 'service' => 'Entrega local', 'company' => $tenant->name]
+                : null,
+            'arrange' => $tenant->shipping_arrange_enabled
+                ? ['cost' => 0, 'service' => 'Entrega a combinar', 'company' => $tenant->name]
+                : null,
+            'national' => ($tenant->shipping_national_enabled ?? true)
+                ? ['cost' => (float) ($validated['shipping_cost'] ?? 0), 'service' => $validated['shipping_service'] ?? 'Frete nacional', 'company' => $validated['shipping_company'] ?? null]
+                : null,
+        };
+
+        if (! $delivery) {
+            return response()->json(['message' => 'A modalidade de entrega selecionada não está disponível.', 'status' => 422], 422);
+        }
+
+        $validated['shipping_cost'] = $delivery['cost'];
+        $validated['shipping_service'] = $delivery['service'];
+        $validated['shipping_company'] = $delivery['company'];
+
+        $buyerName = $customer?->name ?? $validated['customer_name'];
+        $buyerEmail = strtolower(trim($customer?->email ?? $validated['customer_email']));
+        $buyerPhone = $customer?->phone ?? $validated['customer_phone'];
+        $paymentMethod = $validated['payment_method'] ?? 'checkout';
 
         $productIds = collect($validated['items'])->pluck('product_id')->unique()->values();
 
@@ -93,17 +127,6 @@ class CheckoutController extends Controller
                 'message' => 'Um ou mais produtos não foram encontrados ou estão inativos.',
                 'status'  => 422,
             ], 422);
-        }
-
-        // Validar estoque antes de criar pedido
-        foreach ($validated['items'] as $item) {
-            $product = $products->get($item['product_id']);
-            if ($product->stock < $item['quantity']) {
-                return response()->json([
-                    'message' => "O produto \"{$product->name}\" não possui estoque suficiente. Disponível: {$product->stock}.",
-                    'status'  => 422,
-                ], 422);
-            }
         }
 
         $accessToken = config('services.mercadopago.access_token');
@@ -136,21 +159,26 @@ class CheckoutController extends Controller
         
         Log::info('Iniciando checkout', [
             'tenant_id' => $tenant->id,
-            'customer_id' => $customer->id,
+            'customer_id' => $customer?->id,
+            'buyer_email' => $buyerEmail,
             'is_test_mode' => $isTestToken,
             'items_count' => count($validated['items']),
         ]);
 
         // Persiste tudo antes de chamar o Mercado Pago
-        $order = DB::transaction(function () use ($tenant, $customer, $validated, $products) {
+        $order = DB::transaction(function () use ($tenant, $customer, $buyerName, $buyerPhone, $validated, $inventory, $paymentMethod) {
             $subtotal = 0.0;
+            $lines = $inventory->reserve($tenant->id, $validated['items']);
 
             $order = Order::create([
                 'tenant_id'      => $tenant->id,
-                'customer_id'    => $customer->id,
-                'customer_name'  => $customer->name,
-                'customer_phone' => $customer->phone ?? '',
-                'status'         => 'new',
+                'customer_id'    => $customer?->id,
+                'customer_name'  => $buyerName,
+                'customer_phone' => $buyerPhone,
+                'status'         => $paymentMethod === 'pix' ? 'pending_payment' : 'new',
+                'sales_channel'  => 'online',
+                'payment_method' => $paymentMethod === 'pix' ? 'pix' : null,
+                'source'         => $validated['tracking_source'] ?? null,
                 'total'          => 0,
                 
                 // Dados de frete
@@ -161,28 +189,28 @@ class CheckoutController extends Controller
                 'shipping_company' => $validated['shipping_company'] ?? null,
                 
                 // Endereço de entrega
-                'shipping_cep' => $validated['shipping_cep'],
-                'shipping_rua' => $validated['shipping_rua'],
-                'shipping_numero' => $validated['shipping_numero'],
+                'shipping_cep' => $validated['shipping_cep'] ?? null,
+                'shipping_rua' => $validated['shipping_rua'] ?? null,
+                'shipping_numero' => $validated['shipping_numero'] ?? null,
                 'shipping_complemento' => $validated['shipping_complemento'] ?? null,
-                'shipping_bairro' => $validated['shipping_bairro'],
-                'shipping_cidade' => $validated['shipping_cidade'],
-                'shipping_estado' => strtoupper($validated['shipping_estado']),
+                'shipping_bairro' => $validated['shipping_bairro'] ?? null,
+                'shipping_cidade' => $validated['shipping_cidade'] ?? null,
+                'shipping_estado' => isset($validated['shipping_estado']) ? strtoupper($validated['shipping_estado']) : null,
             ]);
 
-            foreach ($validated['items'] as $item) {
-                $product = $products->get($item['product_id']);
-                $subtotal  += (float) $product->price * (int) $item['quantity'];
+            foreach ($lines as $line) {
+                $product = $line['product'];
+                $subtotal += (float) $product->price * $line['quantity'];
 
                 $order->items()->create([
                     'product_id'   => $product->id,
+                    'product_variant_id' => $line['variant']?->id,
                     'product_name' => $product->name,
+                    'size'         => $line['size'],
+                    'color'        => $line['color'],
                     'price'        => $product->price,
-                    'quantity'     => (int) $item['quantity'],
+                    'quantity'     => $line['quantity'],
                 ]);
-
-                // Decrementar estoque
-                $product->decrement('stock', (int) $item['quantity']);
             }
 
             $shippingCost = (float) ($validated['shipping_cost'] ?? 0);
@@ -207,21 +235,20 @@ class CheckoutController extends Controller
                 'amount'   => $total,
             ]);
 
-            return $order->fresh();
+            return $order->fresh()->load('items');
         });
 
-        $mpItems = collect($validated['items'])->map(function ($item) use ($products) {
-            $product = $products->get($item['product_id']);
-            $unitPrice = (float) $product->price;
+        $mpItems = $order->items->map(function ($item) {
+            $unitPrice = (float) $item->price;
             
             // Mercado Pago requer preço unitário mínimo
             if ($unitPrice <= 0) {
-                throw new \Exception("O produto \"{$product->name}\" tem preço inválido.");
+                throw new \Exception("O produto \"{$item->product_name}\" tem preço inválido.");
             }
             
             return [
-                'title'       => $product->name,
-                'quantity'    => (int) $item['quantity'],
+                'title'       => $item->product_name,
+                'quantity'    => (int) $item->quantity,
                 'unit_price'  => $unitPrice,
                 'currency_id' => 'BRL',
             ];
@@ -264,16 +291,16 @@ class CheckoutController extends Controller
             'expires'            => false,
             'binary_mode'        => false,
             'payer'              => [
-                'name'  => substr($customer->name, 0, 255),
-                'email' => strtolower(trim($customer->email)),
+                'name'  => substr($buyerName, 0, 255),
+                'email' => $buyerEmail,
             ],
         ];
         
         // Validar e-mail
-        if (!filter_var($customer->email, FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
             Log::error('E-mail do cliente inválido', [
                 'tenant_id' => $tenant->id,
-                'customer_email' => $customer->email,
+                'customer_email' => $buyerEmail,
             ]);
             return response()->json([
                 'message' => 'E-mail do cliente inválido. Atualize seu cadastro.',
@@ -282,7 +309,7 @@ class CheckoutController extends Controller
         }
         
         // Adicionar CPF se disponível (ajuda a evitar bloqueios de política)
-        if (!empty($customer->cpf)) {
+        if (!empty($customer?->cpf)) {
             $cpfLimpo = preg_replace('/\D/', '', $customer->cpf);
             if (strlen($cpfLimpo) === 11) {
                 $payload['payer']['identification'] = [
@@ -292,8 +319,8 @@ class CheckoutController extends Controller
             }
         }
 
-        if ($customer->phone) {
-            $phoneNumber = preg_replace('/\D/', '', $customer->phone);
+        if ($buyerPhone) {
+            $phoneNumber = preg_replace('/\D/', '', $buyerPhone);
             
             // Mercado Pago exige área code e número separados
             if (strlen($phoneNumber) >= 10) {
@@ -351,13 +378,31 @@ class CheckoutController extends Controller
         }
         
         // Adicionar notification_url para webhooks
-        $payload['notification_url'] = "{$frontendUrl}/api/webhooks/mercadopago";
+        $backendUrl = rtrim(config('app.url'), '/');
+        $payload['notification_url'] = "{$backendUrl}/api/webhook/mercadopago";
+
+        $pixExpiresAt = now()->addMinutes(30);
+        if ($paymentMethod === 'pix') {
+            $payload = [
+                'transaction_amount' => (float) $order->total,
+                'description' => "Pedido {$tenant->name}",
+                'payment_method_id' => 'pix',
+                'external_reference' => (string) $order->id,
+                'notification_url' => "{$backendUrl}/api/webhook/mercadopago",
+                'date_of_expiration' => $pixExpiresAt->toIso8601String(),
+                'payer' => array_filter([
+                    'email' => $buyerEmail,
+                    'first_name' => $buyerName,
+                    'identification' => $payload['payer']['identification'] ?? null,
+                ]),
+            ];
+        }
 
         try {
             Log::info('Criando preferência Mercado Pago', [
                 'tenant_id' => $tenant->id,
                 'order_id' => $order->id,
-                'customer_email' => $customer->email,
+                'customer_email' => $buyerEmail,
                 'total' => $order->total,
                 'is_test_mode' => $isTestToken,
             ]);
@@ -369,21 +414,16 @@ class CheckoutController extends Controller
                 ])
                 ->timeout(30)
                 ->retry(2, 1000)
-                ->post('https://api.mercadopago.com/checkout/preferences', $payload);
+                ->post($paymentMethod === 'pix'
+                    ? 'https://api.mercadopago.com/v1/payments'
+                    : 'https://api.mercadopago.com/checkout/preferences', $payload);
 
             if ($response->failed()) {
                 // Cancelar o pedido para que o cliente possa tentar novamente
-                DB::transaction(function () use ($order) {
+                DB::transaction(function () use ($order, $inventory) {
                     $order->update(['status' => 'cancelled']);
                     $order->payments()->update(['status' => 'cancelled']);
-                    
-                    // Devolver estoque
-                    foreach ($order->items as $item) {
-                        $product = Product::find($item->product_id);
-                        if ($product) {
-                            $product->increment('stock', $item->quantity);
-                        }
-                    }
+                    $inventory->release($order);
                 });
 
                 $errorDetails = $response->json();
@@ -393,7 +433,7 @@ class CheckoutController extends Controller
                     'order_id'    => $order->id,
                     'http_status' => $response->status(),
                     'response_body' => $errorDetails,
-                    'customer_email' => $customer->email,
+                    'customer_email' => $buyerEmail,
                 ]);
 
                 // Mensagem específica para erro de política
@@ -404,8 +444,8 @@ class CheckoutController extends Controller
                     
                     Log::warning('Erro de política do Mercado Pago', [
                         'tenant_id' => $tenant->id,
-                        'customer_id' => $customer->id,
-                        'customer_email' => $customer->email,
+                        'customer_id' => $customer?->id,
+                        'customer_email' => $buyerEmail,
                         'has_cpf' => !empty($customer->cpf),
                     ]);
                 }
@@ -418,9 +458,63 @@ class CheckoutController extends Controller
             }
 
             $data         = $response->json();
+
+            if ($paymentMethod === 'pix') {
+                $transactionData = data_get($data, 'point_of_interaction.transaction_data', []);
+                $payment = $order->payments()->first();
+                $payment?->update([
+                    'mp_payment_id' => isset($data['id']) ? (string) $data['id'] : null,
+                    'status' => $data['status'] ?? 'pending',
+                    'status_detail' => $data['status_detail'] ?? null,
+                    'payment_method' => 'pix',
+                    'payment_type' => 'bank_transfer',
+                    'pix_qr_code' => $transactionData['qr_code'] ?? null,
+                    'pix_qr_code_base64' => $transactionData['qr_code_base64'] ?? null,
+                    'pix_ticket_url' => $transactionData['ticket_url'] ?? null,
+                    'expires_at' => $pixExpiresAt,
+                ]);
+
+                if (empty($transactionData['qr_code'])) {
+                    throw new \RuntimeException('O Mercado Pago não retornou o código Pix.');
+                }
+
+                \App\Jobs\ExpirePixPaymentJob::dispatch($payment->id)->delay($pixExpiresAt);
+
+                return response()->json([
+                    'data' => [
+                        'payment_type' => 'pix',
+                        'payment_id' => (string) ($data['id'] ?? ''),
+                        'order_id' => $order->id,
+                        'qr_code' => $transactionData['qr_code'],
+                        'qr_code_base64' => $transactionData['qr_code_base64'] ?? null,
+                        'ticket_url' => $transactionData['ticket_url'] ?? null,
+                        'expires_at' => $pixExpiresAt->toIso8601String(),
+                    ],
+                    'message' => 'Pix criado com sucesso.',
+                    'status' => 'success',
+                ]);
+            }
+
             $preferenceId = $data['id'] ?? null;
 
             $order->payments()->first()?->update(['mp_preference_id' => $preferenceId]);
+
+            // Analytics must never turn a valid payment preference into a failed checkout.
+            try {
+                FunnelEvent::create([
+                    'tenant_id' => $tenant->id,
+                    'order_id' => $order->id,
+                    'event' => 'payment_created',
+                    'source' => $validated['tracking_source'] ?? null,
+                    'visitor_id' => $validated['tracking_visitor_id'] ?? null,
+                ]);
+            } catch (\Throwable $trackingError) {
+                Log::warning('[analytics] Não foi possível registrar payment_created', [
+                    'tenant_id' => $tenant->id,
+                    'order_id' => $order->id,
+                    'error' => $trackingError->getMessage(),
+                ]);
+            }
 
             return response()->json([
                 'data' => [
@@ -435,17 +529,10 @@ class CheckoutController extends Controller
 
         } catch (\Exception $e) {
             // Cancelar pedido e devolver estoque em caso de exceção
-            DB::transaction(function () use ($order) {
+            DB::transaction(function () use ($order, $inventory) {
                 $order->update(['status' => 'cancelled']);
                 $order->payments()->update(['status' => 'cancelled']);
-                
-                // Devolver estoque
-                foreach ($order->items as $item) {
-                    $product = Product::find($item->product_id);
-                    if ($product) {
-                        $product->increment('stock', $item->quantity);
-                    }
-                }
+                $inventory->release($order);
             });
             
             Log::error('Exceção ao criar preferência Mercado Pago', [

@@ -31,7 +31,12 @@ class LojaController extends Controller
     public function update(UpdateLojaRequest $request): JsonResponse
     {
         $tenant = $request->user()->tenant;
-        $dados = $request->only(['name', 'whatsapp', 'instagram', 'shipping_origin_cep']);
+        $dados = $request->only([
+            'name', 'whatsapp', 'instagram', 'business_segment', 'shipping_origin_cep',
+            'shipping_pickup_enabled', 'shipping_pickup_address',
+            'shipping_local_enabled', 'shipping_local_fee',
+            'shipping_arrange_enabled', 'shipping_national_enabled',
+        ]);
 
         if ($request->hasFile('logo')) {
             if (! empty($tenant->logo)) {

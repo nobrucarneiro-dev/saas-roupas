@@ -2,18 +2,19 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 type VerificarEmailPageProps = {
-  searchParams?: {
+  searchParams?: Promise<{
     status?: string;
     motivo?: string;
-  };
+  }>;
 };
 
 export const metadata: Metadata = {
   title: 'Verificação de e-mail',
 };
 
-export default function VerificarEmailPage({ searchParams }: VerificarEmailPageProps) {
-  const isErro = searchParams?.status === 'erro';
+export default async function VerificarEmailPage({ searchParams }: VerificarEmailPageProps) {
+  const params = await searchParams;
+  const isErro = params?.status === 'erro';
 
   if (isErro) {
     return (

@@ -4,10 +4,16 @@ import type { ApiResponse } from '@/types';
 export interface CheckoutItem {
   product_id: string;
   quantity: number;
+  variant_id?: string;
+  size?: string;
+  color?: string;
 }
 
 export interface CriarPreferenciaPayload {
   items: CheckoutItem[];
+  customer_name?: string;
+  customer_email?: string;
+  customer_phone?: string;
   
   // Dados de frete
   shipping_method?: string;
@@ -24,13 +30,22 @@ export interface CriarPreferenciaPayload {
   shipping_bairro: string;
   shipping_cidade: string;
   shipping_estado: string;
+  tracking_source?: string;
+  tracking_visitor_id?: string;
+  payment_method?: 'pix' | 'checkout';
 }
 
 export interface PreferenciaMercadoPago {
-  init_point: string;
+  payment_type?: 'pix';
+  init_point?: string;
   sandbox_init_point?: string;
   preference_id: string;
   order_id: string;
+  payment_id?: string;
+  qr_code?: string;
+  qr_code_base64?: string | null;
+  ticket_url?: string | null;
+  expires_at?: string;
 }
 
 export async function criarPreferenciaMercadoPago(

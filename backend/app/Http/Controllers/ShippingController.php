@@ -35,22 +35,27 @@ class ShippingController extends Controller
             ->firstOrFail();
 
         $validated = $request->validate([
-            'destination_cep' => 'required|string|min:8|max:9',
+            'destination_cep' => 'nullable|string|min:8|max:9',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|uuid',
             'items.*.quantity' => 'required|integer|min:1',
         ]);
 
-        if (!$this->melhorEnvioService->validarCep($validated['destination_cep'])) {
+        $simpleOptions = $this->simpleOptions($tenant);
+        $nationalEnabled = (bool) ($tenant->shipping_national_enabled ?? true);
+
+        if ($nationalEnabled && (empty($validated['destination_cep']) || !$this->melhorEnvioService->validarCep($validated['destination_cep']))) {
             return response()->json([
                 'message' => 'CEP de destino inválido.',
+                'error_code' => 'invalid_destination_cep',
                 'status' => 'error',
             ], 422);
         }
 
-        if (!$tenant->shipping_origin_cep) {
+        if ($nationalEnabled && !$tenant->shipping_origin_cep) {
             return response()->json([
                 'message' => 'CEP de origem não configurado para esta loja.',
+                'error_code' => 'origin_cep_not_configured',
                 'status' => 'error',
             ], 422);
         }
@@ -64,10 +69,26 @@ class ShippingController extends Controller
             ->keyBy('id');
 
         if ($products->count() !== $productIds->count()) {
+            $missingProductIds = $productIds
+                ->reject(fn (string $productId) => $products->has($productId))
+                ->values();
+
             return response()->json([
-                'message' => 'Um ou mais produtos não foram encontrados.',
+                'data' => [
+                    'missing_product_ids' => $missingProductIds,
+                ],
+                'message' => 'Um ou mais produtos não estão mais disponíveis.',
+                'error_code' => 'products_unavailable',
                 'status' => 'error',
             ], 422);
+        }
+
+        if (! $nationalEnabled) {
+            return response()->json([
+                'data' => ['options' => $simpleOptions, 'package' => null],
+                'message' => 'Opções de entrega carregadas.',
+                'status' => 'success',
+            ]);
         }
 
         $totalWeight = 0;
@@ -79,6 +100,14 @@ class ShippingController extends Controller
         }
 
         $packageDimensions = $this->calcularDimensoesPacote($tenant, $totalQuantity);
+
+        if ($totalWeight <= 0 || $totalWeight > 30 || collect($packageDimensions)->contains(fn ($dimension) => $dimension < 2 || $dimension > 200)) {
+            return response()->json([
+                'message' => 'As dimensões ou o peso configurados pela loja estão fora dos limites permitidos.',
+                'error_code' => 'invalid_package_dimensions',
+                'status' => 'error',
+            ], 422);
+        }
 
         try {
             $shippingOptions = $this->melhorEnvioService->calcularFrete([
@@ -96,22 +125,28 @@ class ShippingController extends Controller
                 ],
             ]);
 
-            if (empty($shippingOptions)) {
+            $shippingOptions = collect($shippingOptions)->map(function (array $option) {
+                $option['method'] = 'national';
+                return $option;
+            })->all();
+
+            if (empty($shippingOptions) && empty($simpleOptions)) {
                 return response()->json([
                     'message' => 'Nenhuma opção de frete disponível para este CEP.',
+                    'error_code' => 'cep_without_coverage',
                     'status' => 'error',
                 ], 422);
             }
 
             return response()->json([
                 'data' => [
-                    'options' => $shippingOptions,
+                    'options' => [...$simpleOptions, ...$shippingOptions],
                     'package' => [
                         'weight' => $totalWeight,
                         'dimensions' => $packageDimensions,
                     ],
                 ],
-                'message' => 'Frete calculado com sucesso.',
+                'message' => empty($shippingOptions) ? 'Frete nacional indisponível; exibindo alternativas da loja.' : 'Frete calculado com sucesso.',
                 'status' => 'success',
             ]);
 
@@ -121,11 +156,48 @@ class ShippingController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
+            if (! empty($simpleOptions)) {
+                return response()->json([
+                    'data' => ['options' => $simpleOptions, 'package' => null],
+                    'message' => 'Frete nacional temporariamente indisponível; escolha outra modalidade.',
+                    'error_code' => 'national_provider_fallback',
+                    'status' => 'success',
+                ]);
+            }
+
             return response()->json([
-                'message' => 'Erro ao calcular frete. Tente novamente.',
+                'message' => 'O serviço de frete está temporariamente indisponível. Tente novamente.',
+                'error_code' => 'shipping_provider_unavailable',
                 'status' => 'error',
-            ], 500);
+            ], 503);
         }
+    }
+
+    private function simpleOptions(Tenant $tenant): array
+    {
+        $options = [];
+        if ($tenant->shipping_pickup_enabled) {
+            $options[] = [
+                'id' => 'pickup', 'method' => 'pickup', 'name' => 'Retirada no local',
+                'company' => $tenant->name, 'price' => 0, 'delivery_time' => 0,
+                'description' => $tenant->shipping_pickup_address ?: 'Endereço informado pela loja após a compra.',
+            ];
+        }
+        if ($tenant->shipping_local_enabled) {
+            $options[] = [
+                'id' => 'local', 'method' => 'local', 'name' => 'Entrega local',
+                'company' => $tenant->name, 'price' => (float) $tenant->shipping_local_fee,
+                'delivery_time' => 1, 'description' => 'Entrega local com valor fixo.',
+            ];
+        }
+        if ($tenant->shipping_arrange_enabled) {
+            $options[] = [
+                'id' => 'arrange', 'method' => 'arrange', 'name' => 'Entrega a combinar',
+                'company' => $tenant->name, 'price' => 0, 'delivery_time' => 0,
+                'description' => 'Prazo e valor combinados diretamente pelo WhatsApp.',
+            ];
+        }
+        return $options;
     }
 
     /**

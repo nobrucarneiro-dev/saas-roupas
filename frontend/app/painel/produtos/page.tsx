@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation'; // used in SuccessParamReader only
+import { useRouter, useSearchParams } from 'next/navigation'; // used in SuccessParamReader only
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Product, PaginationMeta } from '@/types';
-import { listarProdutos, toggleAtivoProduto, deletarProduto } from '@/services/produtos';
+import { listarProdutos, toggleAtivoProduto, deletarProduto, duplicarProduto, reporEstoque } from '@/services/produtos';
+import { buscarLoja } from '@/services/loja';
+import ShareProductModal from '@/components/painel/ShareProductModal';
 
 // ─── Formatadores ─────────────────────────────────────────────────────────────
 
@@ -274,10 +276,13 @@ interface ProdutoRowProps {
   produto: Product;
   onToggleAtivo: (produto: Product) => void;
   onDeletar: (produto: Product) => void;
+  onDuplicar: (produto: Product) => void;
+  onRepor: (produto: Product) => void;
+  onCompartilhar: (produto: Product) => void;
   actionLoading: string | null;
 }
 
-function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: ProdutoRowProps) {
+function ProdutoRow({ produto, onToggleAtivo, onDeletar, onDuplicar, onRepor, onCompartilhar, actionLoading }: ProdutoRowProps) {
   const isLoading = actionLoading === produto.id;
 
   return (
@@ -311,6 +316,24 @@ function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: Produt
           </Link>
 
           <button
+            onClick={() => onCompartilhar(produto)}
+            className="px-3 py-1.5 text-xs font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg transition-colors"
+          >Divulgar</button>
+
+          <button
+            onClick={() => onDuplicar(produto)}
+            disabled={isLoading}
+            className="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors disabled:opacity-50"
+          >Duplicar</button>
+
+          {produto.inventory_type === 'variants' ? (
+            <Link href={`/painel/produtos/${produto.id}`} className="px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg">Repor</Link>
+          ) : (
+            <button onClick={() => onRepor(produto)} disabled={isLoading}
+              className="px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg disabled:opacity-50">+1 estoque</button>
+          )}
+
+          <button
             onClick={() => onToggleAtivo(produto)}
             disabled={isLoading}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 ${
@@ -338,12 +361,12 @@ function ProdutoRow({ produto, onToggleAtivo, onDeletar, actionLoading }: Produt
 
 // ─── Leitor de query params (isolado para Suspense) ───────────────────────────
 
-function SuccessParamReader({ onCriado }: { onCriado: () => void }) {
+function SuccessParamReader({ onCriado }: { onCriado: (onboarding: boolean) => void }) {
   const searchParams = useSearchParams();
 
   useEffect(() => {
     if (searchParams.get('criado') === '1') {
-      onCriado();
+      onCriado(searchParams.get('onboarding') === '1');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -359,6 +382,7 @@ interface ModalState {
 }
 
 export default function ProdutosPage() {
+  const router = useRouter();
   const [produtos, setProdutos] = useState<Product[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
   const [page, setPage] = useState(1);
@@ -367,9 +391,20 @@ export default function ProdutosPage() {
   const [modal, setModal] = useState<ModalState | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [publicLink, setPublicLink] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [shareProduct, setShareProduct] = useState<Product | null>(null);
 
-  const handleCriado = useCallback(() => {
+  const handleCriado = useCallback(async (isOnboarding: boolean) => {
     setSuccessMsg('Produto criado com sucesso!');
+    if (isOnboarding) {
+      try {
+        const loja = await buscarLoja();
+        setPublicLink(`${window.location.origin}/${loja.slug}`);
+      } catch {
+        // A criação já foi concluída; o link pode ser consultado depois em Minha loja.
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -407,6 +442,30 @@ export default function ProdutosPage() {
 
   const handleDeletar = (produto: Product) => {
     setModal({ type: 'delete', produto });
+  };
+
+  const handleDuplicar = async (produto: Product) => {
+    setActionLoading(produto.id);
+    try {
+      const copy = await duplicarProduto(produto.id);
+      router.push(`/painel/produtos/${copy.id}`);
+    } catch {
+      setError('Não foi possível duplicar o produto.');
+      setActionLoading(null);
+    }
+  };
+
+  const handleRepor = async (produto: Product) => {
+    setActionLoading(produto.id);
+    try {
+      const atualizado = await reporEstoque(produto.id);
+      setProdutos((prev) => prev.map((item) => item.id === atualizado.id ? atualizado : item));
+      setSuccessMsg(`Estoque de “${produto.name}” atualizado.`);
+    } catch {
+      setError('Não foi possível repor o estoque.');
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   const handleConfirm = async () => {
@@ -473,6 +532,20 @@ export default function ProdutosPage() {
           </div>
         )}
 
+        {publicLink && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+            <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Sua loja está pronta</p>
+            <h2 className="mt-1 text-lg font-bold text-emerald-950">Compartilhe seu primeiro link</h2>
+            <p className="mt-2 break-all rounded-lg bg-white px-3 py-2 font-mono text-xs text-gray-700 ring-1 ring-emerald-100">{publicLink}</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <button type="button" onClick={async () => { await navigator.clipboard.writeText(publicLink); setLinkCopied(true); }}
+                className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">{linkCopied ? 'Link copiado!' : 'Copiar link'}</button>
+              <a href={`https://wa.me/?text=${encodeURIComponent(`Conheça minha loja: ${publicLink}`)}`} target="_blank" rel="noreferrer"
+                className="rounded-lg border border-emerald-300 bg-white px-4 py-2 text-center text-sm font-semibold text-emerald-800">Enviar pelo WhatsApp</a>
+            </div>
+          </div>
+        )}
+
         {/* Erro global */}
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
@@ -509,6 +582,9 @@ export default function ProdutosPage() {
                       produto={produto}
                       onToggleAtivo={handleToggleAtivo}
                       onDeletar={handleDeletar}
+                      onDuplicar={handleDuplicar}
+                      onRepor={handleRepor}
+                      onCompartilhar={setShareProduct}
                       actionLoading={actionLoading}
                     />
                   ))
@@ -532,6 +608,7 @@ export default function ProdutosPage() {
           danger={modal.type === 'delete'}
         />
       )}
+      {shareProduct && <ShareProductModal product={shareProduct} onClose={() => setShareProduct(null)} />}
     </>
   );
 }

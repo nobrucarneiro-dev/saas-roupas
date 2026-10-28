@@ -2,7 +2,8 @@ import api from './apiClient';
 import type { ApiResponse } from '@/types';
 
 export interface ShippingOption {
-  id: number;
+  id: number | string;
+  method?: 'pickup' | 'local' | 'arrange' | 'national';
   name: string;
   company: string;
   price: number;
@@ -12,6 +13,7 @@ export interface ShippingOption {
     min: number;
     max: number;
   };
+  description?: string;
 }
 
 export interface CalcularFretePayload {
@@ -31,7 +33,7 @@ export interface CalcularFreteResponse {
       height: number;
       length: number;
     };
-  };
+  } | null;
 }
 
 export async function calcularFrete(

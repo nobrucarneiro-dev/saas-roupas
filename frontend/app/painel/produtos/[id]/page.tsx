@@ -4,7 +4,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { buscarProduto, atualizarProduto, uploadImagem } from '@/services/produtos';
-import type { ProdutoForm } from '@/types';
+import { buscarLoja } from '@/services/loja';
+import type { BusinessSegment, ProdutoForm } from '@/types';
+import InventoryEditor from '@/components/painel/InventoryEditor';
+import ProductProfileFields from '@/components/painel/ProductProfileFields';
 import ModalGerarConteudo from '@/components/painel/ModalGerarConteudo';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
@@ -80,6 +83,7 @@ interface FormErrors {
   price?: string;
   description?: string;
   stock?: string;
+  variants?: string;
   images?: string;
   global?: string;
 }
@@ -283,8 +287,6 @@ function ImageUrlInput({ onAdd }: { onAdd: (url: string) => void }) {
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
-const TAMANHOS_PREDEFINIDOS = ['PP', 'P', 'M', 'G', 'GG', 'XGG', 'Único'];
-
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 export default function EditarProdutoPage() {
@@ -304,6 +306,14 @@ export default function EditarProdutoPage() {
     description: '',
     images: [],
     sizes: [],
+    inventory_type: 'simple',
+    sku: '',
+    barcode: '',
+    category: '',
+    attributes: {},
+    made_to_order: false,
+    production_days: null,
+    variants: [],
     stock: 0,
     active: true,
   });
@@ -314,13 +324,15 @@ export default function EditarProdutoPage() {
 
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
   const [showModalIA, setShowModalIA] = useState(false);
+  const [businessSegment, setBusinessSegment] = useState<BusinessSegment>('fashion');
 
   // ─── Carregar produto ─────────────────────────────────────────────────────
 
   useEffect(() => {
     async function load() {
       try {
-        const produto = await buscarProduto(id);
+        const [produto, loja] = await Promise.all([buscarProduto(id), buscarLoja()]);
+        setBusinessSegment(loja.business_segment ?? 'fashion');
         setProductName(produto.name);
         setForm({
           name: produto.name,
@@ -328,6 +340,14 @@ export default function EditarProdutoPage() {
           description: produto.description,
           images: produto.images ?? [],
           sizes: produto.sizes ?? [],
+          inventory_type: produto.inventory_type ?? 'simple',
+          sku: produto.sku ?? '',
+          barcode: produto.barcode ?? '',
+          category: produto.category ?? '',
+          attributes: produto.attributes ?? {},
+          made_to_order: produto.made_to_order ?? false,
+          production_days: produto.production_days ?? null,
+          variants: produto.variants ?? [],
           stock: produto.stock,
           active: produto.active,
         });
@@ -437,6 +457,15 @@ export default function EditarProdutoPage() {
 
     if (form.stock < 0) {
       newErrors.stock = 'O estoque não pode ser negativo.';
+    }
+
+    if (form.inventory_type === 'variants') {
+      const keys = form.variants.map((variant) => `${variant.size?.trim().toLowerCase() ?? ''}|${variant.color?.trim().toLowerCase() ?? ''}`);
+      if (form.variants.length === 0 || keys.some((key) => key === '|')) {
+        newErrors.variants = 'Informe tamanho, cor ou ambos em cada variação.';
+      } else if (new Set(keys).size !== keys.length) {
+        newErrors.variants = 'Não repita a mesma combinação de tamanho e cor.';
+      }
     }
 
     if (pendingUploads.some((p) => p.status === 'uploading')) {
@@ -619,52 +648,15 @@ export default function EditarProdutoPage() {
           </div>
         </section>
 
-        {/* Card: Tamanhos */}
-        <section className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Tamanhos</h2>
-            <p className="mt-1 text-xs text-gray-500">Selecione os tamanhos disponíveis para este produto.</p>
-          </div>
+        <ProductProfileFields segment={businessSegment} value={form} onChange={handleChange} />
 
-          <div className="flex flex-wrap gap-2">
-            {TAMANHOS_PREDEFINIDOS.map((size) => {
-              const selected = form.sizes.includes(size);
-              return (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => {
-                    handleChange(
-                      'sizes',
-                      selected
-                        ? form.sizes.filter((s) => s !== size)
-                        : [...form.sizes, size],
-                    );
-                  }}
-                  className={`px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors ${
-                    selected
-                      ? 'bg-indigo-600 border-indigo-600 text-white'
-                      : 'bg-white border-gray-300 text-gray-700 hover:border-indigo-400 hover:text-indigo-600'
-                  }`}
-                >
-                  {size}
-                </button>
-              );
-            })}
-          </div>
-
-          {form.sizes.length > 0 && (
-            <p className="text-xs text-gray-500">
-              Selecionados: <span className="font-medium text-gray-700">{form.sizes.join(', ')}</span>
-            </p>
-          )}
-        </section>
+        <InventoryEditor value={form} error={errors.variants ?? errors.stock} onChange={handleChange} />
 
         {/* Card: Preço e estoque */}
         <section className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
-          <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Preço e estoque</h2>
+          <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Preço</h2>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="max-w-[240px]">
             {/* Preço */}
             <div className="space-y-1.5">
               <label htmlFor="price" className="block text-sm font-medium text-gray-700">
@@ -688,25 +680,6 @@ export default function EditarProdutoPage() {
               {errors.price && <p className="text-xs text-red-600">{errors.price}</p>}
             </div>
 
-            {/* Estoque */}
-            <div className="space-y-1.5">
-              <label htmlFor="stock" className="block text-sm font-medium text-gray-700">
-                Estoque (un.)
-              </label>
-              <input
-                id="stock"
-                type="number"
-                min="0"
-                step="1"
-                value={form.stock === 0 ? '' : form.stock}
-                onChange={(e) => handleChange('stock', parseInt(e.target.value) || 0)}
-                placeholder="0"
-                className={`w-full px-3 py-2.5 text-sm border rounded-lg text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors ${
-                  errors.stock ? 'border-red-400 bg-red-50' : 'border-gray-300'
-                }`}
-              />
-              {errors.stock && <p className="text-xs text-red-600">{errors.stock}</p>}
-            </div>
           </div>
         </section>
 

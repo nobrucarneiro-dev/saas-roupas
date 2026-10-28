@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { resetarSenha } from '@/services/auth';
 import { isAxiosError } from 'axios';
 
@@ -71,7 +72,7 @@ export default function ResetarSenhaForm() {
     return (
       <div className="space-y-6">
         <div className="text-center space-y-1">
-          <h1 className="text-2xl font-bold text-gray-900">Senha redefinida!</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Senha redefinida!</h1>
           <p className="text-sm text-gray-500">
             Sua nova senha foi salva com sucesso
           </p>
@@ -85,12 +86,12 @@ export default function ResetarSenhaForm() {
           Agora você pode entrar com sua nova senha.
         </div>
 
-        <a
+        <Link
           href="/login"
-          className="block w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-medium rounded-lg transition-colors text-center"
+          className="block w-full py-3 px-4 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-sm font-semibold rounded-lg transition-colors text-center"
         >
           Ir para o login
-        </a>
+        </Link>
       </div>
     );
   }
@@ -99,7 +100,7 @@ export default function ResetarSenhaForm() {
     return (
       <div className="space-y-6">
         <div className="text-center space-y-1">
-          <h1 className="text-2xl font-bold text-gray-900">Link inválido</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Link inválido</h1>
           <p className="text-sm text-gray-500">
             Este link de redefinição de senha é inválido ou está incompleto
           </p>
@@ -112,17 +113,17 @@ export default function ResetarSenhaForm() {
           Solicite um novo link de recuperação de senha.
         </div>
 
-        <a
+        <Link
           href="/esqueci-senha"
-          className="block w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-medium rounded-lg transition-colors text-center"
+          className="block w-full py-3 px-4 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-sm font-semibold rounded-lg transition-colors text-center"
         >
           Solicitar novo link
-        </a>
+        </Link>
 
         <p className="text-center text-sm text-gray-500">
-          <a href="/login" className="text-indigo-600 hover:text-indigo-700 hover:underline">
+          <Link href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
             Voltar ao login
-          </a>
+          </Link>
         </p>
       </div>
     );
@@ -131,7 +132,7 @@ export default function ResetarSenhaForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <div className="text-center space-y-1">
-        <h1 className="text-2xl font-bold text-gray-900">Nova senha</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Nova senha</h1>
         <p className="text-sm text-gray-500">
           Escolha uma nova senha segura para sua conta
         </p>
@@ -142,12 +143,12 @@ export default function ResetarSenhaForm() {
           {globalError}
           {fieldErrors.token && (
             <p className="mt-2">
-              <a
+              <Link
                 href="/esqueci-senha"
                 className="font-medium underline hover:no-underline"
               >
                 Solicitar novo link
-              </a>
+              </Link>
             </p>
           )}
         </div>
@@ -168,8 +169,8 @@ export default function ResetarSenhaForm() {
             placeholder="seu@email.com"
             disabled={loading}
             className={[
-              'w-full px-3 py-2 border rounded-lg text-sm transition-colors',
-              'focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500',
+              'w-full px-4 py-3 border rounded-lg text-sm transition-colors',
+              'focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500',
               fieldErrors.email
                 ? 'border-red-400 bg-red-50 text-gray-900'
                 : 'border-gray-300 bg-white text-gray-900',
@@ -195,8 +196,8 @@ export default function ResetarSenhaForm() {
             placeholder="••••••••"
             disabled={loading}
             className={[
-              'w-full px-3 py-2 border rounded-lg text-sm transition-colors',
-              'focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500',
+              'w-full px-4 py-3 border rounded-lg text-sm transition-colors',
+              'focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500',
               fieldErrors.password
                 ? 'border-red-400 bg-red-50 text-gray-900'
                 : 'border-gray-300 bg-white text-gray-900',
@@ -223,8 +224,8 @@ export default function ResetarSenhaForm() {
             placeholder="••••••••"
             disabled={loading}
             className={[
-              'w-full px-3 py-2 border rounded-lg text-sm transition-colors',
-              'focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500',
+              'w-full px-4 py-3 border rounded-lg text-sm transition-colors',
+              'focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500',
               fieldErrors.password_confirmation
                 ? 'border-red-400 bg-red-50 text-gray-900'
                 : 'border-gray-300 bg-white text-gray-900',
@@ -239,7 +240,7 @@ export default function ResetarSenhaForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="w-full py-3 px-4 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {loading ? (
             <>
@@ -253,9 +254,9 @@ export default function ResetarSenhaForm() {
       </div>
 
       <p className="text-center text-sm text-gray-500">
-        <a href="/login" className="text-indigo-600 hover:text-indigo-700 hover:underline">
+        <Link href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
           Voltar ao login
-        </a>
+        </Link>
       </p>
     </form>
   );

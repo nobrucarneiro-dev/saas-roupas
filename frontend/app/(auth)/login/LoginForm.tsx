@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { login } from '@/services/auth';
 import { isAxiosError } from 'axios';
 import { Logo } from '@/components/Logo';
@@ -256,13 +257,13 @@ export default function LoginForm() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 text-sm">
-                  <a href="/esqueci-senha" className="text-orange-600 hover:text-orange-700 hover:underline font-medium transition-colors">
+                  <Link href="/esqueci-senha" className="text-orange-600 hover:text-orange-700 hover:underline font-medium transition-colors">
                     Esqueci minha senha
-                  </a>
+                  </Link>
                   <span className="hidden sm:block text-gray-300">•</span>
-                  <a href="/cadastro" className="text-orange-600 hover:text-orange-700 hover:underline font-medium transition-colors">
+                  <Link href="/cadastro" className="text-orange-600 hover:text-orange-700 hover:underline font-medium transition-colors">
                     Criar conta
-                  </a>
+                  </Link>
                 </div>
 
               </form>

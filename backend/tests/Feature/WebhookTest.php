@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Jobs\NotificarPagamento;
+use App\Jobs\ProcessMercadoPagoWebhookJob;
+use App\Contracts\PaymentProvider;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -79,10 +81,10 @@ class WebhookTest extends TestCase
 
     public function test_webhook_com_assinatura_valida_processa_pagamento()
     {
-        Queue::fake();
+        Queue::fake([NotificarPagamento::class]);
 
         // Mock do MercadoPagoService
-        $mockService = $this->mock(MercadoPagoService::class);
+        $mockService = $this->mock(PaymentProvider::class);
         $mockService->shouldReceive('getPayment')
             ->once()
             ->with('mp_payment_123')
@@ -181,10 +183,10 @@ class WebhookTest extends TestCase
 
     public function test_webhook_ignora_pagamento_nao_aprovado()
     {
-        Queue::fake();
+        Queue::fake([NotificarPagamento::class]);
 
         // Mock do MercadoPagoService retornando status pending
-        $mockService = $this->mock(MercadoPagoService::class);
+        $mockService = $this->mock(PaymentProvider::class);
         $mockService->shouldReceive('getPayment')
             ->once()
             ->with('mp_payment_pending')
@@ -258,7 +260,15 @@ class WebhookTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson('/api/webhook/mercadopago/subscription', $payload);
+        $timestamp = time();
+        $requestId = 'req_subscription_123';
+        $manifest = "id:preapproval_123;request-id:{$requestId};ts:{$timestamp};";
+        $signature = "ts={$timestamp},v1=" . hash_hmac('sha256', $manifest, $this->webhookSecret);
+
+        $response = $this->postJson('/api/webhook/mercadopago/subscription', $payload, [
+            'x-signature' => $signature,
+            'x-request-id' => $requestId,
+        ]);
 
         $response->assertStatus(200)
             ->assertJson(['status' => 'ok']);

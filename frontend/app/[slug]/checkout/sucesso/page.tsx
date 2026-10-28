@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useRef } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useCarrinho } from '@/hooks/useCarrinho';
 import Link from 'next/link';
 
@@ -15,20 +15,19 @@ function IconCheckCircle({ className }: { className?: string }) {
 
 export default function CheckoutSucessoPage() {
   const params = useParams();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const lojaSlug = params?.slug as string;
   const orderId = searchParams?.get('order_id');
 
   const { limparCarrinho } = useCarrinho(lojaSlug);
-  const [limpo, setLimpo] = useState(false);
+  const limpezaExecutada = useRef(false);
 
   useEffect(() => {
-    if (!limpo) {
+    if (!limpezaExecutada.current) {
+      limpezaExecutada.current = true;
       limparCarrinho();
-      setLimpo(true);
     }
-  }, [limpo, limparCarrinho]);
+  }, [limparCarrinho]);
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-4">
@@ -56,9 +55,12 @@ export default function CheckoutSucessoPage() {
 
         <div className="flex flex-col gap-3">
           <Link
-            href={`/${lojaSlug}`}
+            href="/cliente/pedidos"
             className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition-colors"
           >
+            Acompanhar meu pedido pelo telefone
+          </Link>
+          <Link href={`/${lojaSlug}`} className="w-full py-3 border border-gray-300 text-gray-700 font-medium rounded-lg transition-colors">
             Voltar para a loja
           </Link>
         </div>

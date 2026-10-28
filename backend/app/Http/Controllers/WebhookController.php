@@ -145,6 +145,17 @@ class WebhookController extends Controller
      */
     public function subscription(Request $request)
     {
+        $signature = $request->header('x-signature');
+        $webhookSecret = config('services.mercadopago.webhook_secret');
+
+        if (! $this->verificarAssinatura($request, $signature, $webhookSecret)) {
+            Log::warning('Webhook MP Subscription: assinatura inválida', [
+                'ip' => $request->ip(),
+            ]);
+
+            return response()->json(['status' => 'ok'], 200);
+        }
+
         $payload = $request->all();
 
         Log::info('Webhook MP Subscription recebido', [

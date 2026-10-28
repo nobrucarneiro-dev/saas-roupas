@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useCarrinho } from '@/hooks/useCarrinho';
+import { useCarrinho, type CarrinhoItem } from '@/hooks/useCarrinho';
 import CartDrawer from './CartDrawer';
 import type { Tenant } from '@/types';
 
@@ -52,8 +52,8 @@ export default function CartFloat({ lojaSlug, tenant }: CartFloatProps) {
       if (typeof window !== 'undefined') {
         const chave = `carrinho_${lojaSlug}`;
         const raw = localStorage.getItem(chave);
-        const items = raw ? JSON.parse(raw) : [];
-        const total = items.reduce((acc: number, i: any) => acc + (i.quantity || 0), 0);
+        const items = raw ? (JSON.parse(raw) as CarrinhoItem[]) : [];
+        const total = items.reduce((acc, item) => acc + (item.quantity || 0), 0);
         setItemsCount(total);
       }
     };
@@ -70,11 +70,11 @@ export default function CartFloat({ lojaSlug, tenant }: CartFloatProps) {
       <button
         onClick={() => setDrawerAberto(true)}
         aria-label={`Carrinho — ${itemsCount} ${itemsCount === 1 ? 'item' : 'itens'}`}
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-sm px-4 py-3 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-200"
+        className="fixed bottom-6 right-6 z-40 flex items-center gap-2.5 rounded-2xl bg-[#171717] px-4 py-3 text-sm font-bold text-white shadow-[0_14px_35px_rgba(0,0,0,0.22)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2b2b2b] hover:shadow-2xl active:scale-95"
       >
         <span className="relative">
           <IconCart className="size-5" />
-          <span className="absolute -top-2 -right-2 min-w-[1.1rem] h-[1.1rem] flex items-center justify-center bg-purple-600 text-white text-[10px] font-black rounded-full px-0.5 leading-none">
+          <span className="absolute -right-2 -top-2 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#D8EDDE] px-0.5 text-[10px] font-black leading-none text-[#294b32] ring-2 ring-[#171717]">
             {itemsCount > 99 ? '99+' : itemsCount}
           </span>
         </span>

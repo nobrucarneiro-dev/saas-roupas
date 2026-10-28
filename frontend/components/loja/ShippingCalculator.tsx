@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import { calcularFrete, type ShippingOption } from '@/services/shipping';
 import { formatBRL } from '@/lib/formatters';
+import { isAxiosError } from 'axios';
+import type { Tenant } from '@/types';
 
 interface ShippingCalculatorProps {
   lojaSlug: string;
+  tenant: Tenant | null;
   items: Array<{
     product_id: string;
     quantity: number;
@@ -13,6 +16,15 @@ interface ShippingCalculatorProps {
   cep: string;
   onShippingSelect: (option: ShippingOption | null) => void;
   selectedShipping: ShippingOption | null;
+  onInvalidProducts: (productIds: string[]) => void;
+}
+
+interface ShippingErrorResponse {
+  message?: string;
+  error_code?: string;
+  data?: {
+    missing_product_ids?: string[];
+  };
 }
 
 function IconTruck({ className }: { className?: string }) {
@@ -41,15 +53,23 @@ function IconCheck({ className }: { className?: string }) {
 
 export default function ShippingCalculator({
   lojaSlug,
+  tenant,
   items,
   cep,
   onShippingSelect,
   selectedShipping,
+  onInvalidProducts,
 }: ShippingCalculatorProps) {
   const [opcoes, setOpcoes] = useState<ShippingOption[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const [calculado, setCalculado] = useState(false);
+  const opcoesSimples: ShippingOption[] = [
+    ...(tenant?.shipping_pickup_enabled ? [{ id: 'pickup', method: 'pickup' as const, name: 'Retirada no local', company: tenant.name, price: 0, delivery_time: 0, custom_delivery_time: 0, delivery_range: { min: 0, max: 0 }, description: tenant.shipping_pickup_address || 'Combine os detalhes da retirada com a loja.' }] : []),
+    ...(tenant?.shipping_local_enabled ? [{ id: 'local', method: 'local' as const, name: 'Entrega local', company: tenant.name, price: tenant.shipping_local_fee ?? 0, delivery_time: 1, custom_delivery_time: 1, delivery_range: { min: 1, max: 1 }, description: 'Entrega local com preço fixo.' }] : []),
+    ...(tenant?.shipping_arrange_enabled ? [{ id: 'arrange', method: 'arrange' as const, name: 'Entrega a combinar', company: tenant.name, price: 0, delivery_time: 0, custom_delivery_time: 0, delivery_range: { min: 0, max: 0 }, description: 'Prazo e valor combinados pelo WhatsApp.' }] : []),
+  ];
+  const opcoesExibidas = [...opcoesSimples, ...opcoes].filter((option, index, all) => all.findIndex((item) => item.id === option.id) === index);
 
   async function handleCalcularFrete() {
     if (!cep || cep.replace(/\D/g, '').length !== 8) {
@@ -68,11 +88,15 @@ export default function ShippingCalculator({
     setCalculado(false);
     onShippingSelect(null);
 
-    try {
-      const resultado = await calcularFrete(lojaSlug, {
+    async function calcularComItens(itensParaCalculo: typeof items) {
+      return calcularFrete(lojaSlug, {
         destination_cep: cep,
-        items,
+        items: itensParaCalculo,
       });
+    }
+
+    try {
+      const resultado = await calcularComItens(items);
 
       if (resultado.options.length === 0) {
         setErro('Nenhuma opção de frete disponível para este CEP.');
@@ -80,8 +104,35 @@ export default function ShippingCalculator({
         setOpcoes(resultado.options);
         setCalculado(true);
       }
-    } catch (error: any) {
-      setErro(error.response?.data?.message || 'Erro ao calcular frete. Tente novamente.');
+    } catch (error: unknown) {
+      const responseData = isAxiosError<ShippingErrorResponse>(error)
+        ? error.response?.data
+        : undefined;
+      const missingProductIds = responseData?.data?.missing_product_ids ?? [];
+
+      if (responseData?.error_code === 'products_unavailable' && missingProductIds.length > 0) {
+        onInvalidProducts(missingProductIds);
+        const itensDisponiveis = items.filter((item) => !missingProductIds.includes(item.product_id));
+
+        // Carrinhos antigos podem conter IDs de produtos removidos. Recalcula uma vez
+        // com o restante para que um item obsoleto não esconda o frete dos demais.
+        if (itensDisponiveis.length > 0) {
+          try {
+            const resultado = await calcularComItens(itensDisponiveis);
+            if (resultado.options.length > 0) {
+              setOpcoes(resultado.options);
+              setCalculado(true);
+              return;
+            }
+          } catch {
+            // A mensagem abaixo explica a correção necessária ao comprador.
+          }
+        }
+
+        setErro('Alguns produtos do carrinho não estão mais disponíveis. O carrinho foi atualizado; confira os itens e tente novamente.');
+      } else {
+        setErro(responseData?.message || 'Erro ao calcular frete. Tente novamente.');
+      }
     } finally {
       setCarregando(false);
     }
@@ -94,14 +145,14 @@ export default function ShippingCalculator({
   return (
     <div className="space-y-4">
       {/* Botão calcular frete */}
-      {!calculado && (
+      {tenant?.shipping_national_enabled !== false && !calculado && (
         <button
           onClick={handleCalcularFrete}
           disabled={carregando || !cep}
           className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors"
         >
           <IconTruck className="size-5" />
-          {carregando ? 'Calculando frete...' : 'Calcular frete'}
+          {carregando ? 'Calculando frete...' : 'Calcular frete nacional'}
         </button>
       )}
 
@@ -113,19 +164,17 @@ export default function ShippingCalculator({
       )}
 
       {/* Opções de frete */}
-      {calculado && opcoes.length > 0 && (
+      {opcoesExibidas.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-gray-900">Opções de entrega</h3>
-            <button
+            {tenant?.shipping_national_enabled !== false && calculado && <button
               onClick={handleCalcularFrete}
               className="text-xs text-indigo-600 hover:text-indigo-700 font-medium"
-            >
-              Recalcular
-            </button>
+            >Recalcular</button>}
           </div>
 
-          {opcoes.map((opcao) => {
+          {opcoesExibidas.map((opcao) => {
             const isSelected = selectedShipping?.id === opcao.id;
             
             return (
@@ -149,9 +198,7 @@ export default function ShippingCalculator({
                     
                     <div className="flex items-center gap-1.5 text-sm text-gray-600">
                       <IconClock className="size-3.5" />
-                      <span>
-                        Entrega em até {opcao.delivery_time} {opcao.delivery_time === 1 ? 'dia útil' : 'dias úteis'}
-                      </span>
+                      <span>{opcao.description ?? `Entrega em até ${opcao.delivery_time} ${opcao.delivery_time === 1 ? 'dia útil' : 'dias úteis'}`}</span>
                     </div>
                   </div>
 

@@ -1,116 +1,27 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
-import type { Product } from '@/types';
+import { useParams } from 'next/navigation';
+import type { Product, Tenant } from '@/types';
 import { getInfoLoja, listarProdutosPublicos } from '@/services/lojaPublica';
-import { formatBRL } from '@/lib/formatters';
-
-// ─── Ícones ───────────────────────────────────────────────────────────────────
-
-function IconSearch({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.804 7.5 7.5 0 0015.803 15.803z" />
-    </svg>
-  );
-}
-
-function IconX({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  );
-}
-
-function IconImage({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-    </svg>
-  );
-}
-
-function IconChevronLeft({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-    </svg>
-  );
-}
-
-function IconChevronRight({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-    </svg>
-  );
-}
+import ProductCard from '@/components/loja/ProductCard';
+import CategoryFilter from '@/components/loja/CategoryFilter';
+import CatalogHeader from '@/components/loja/CatalogHeader';
+import { VendorRatingWithReviews } from '@/components/loja/VendorRatingWithReviews';
+import { SecureShoppingSection } from '@/components/loja/SecureShoppingSection';
+import { LojaFooter } from '@/components/loja/LojaFooter';
 
 // ─── Skeletons ────────────────────────────────────────────────────────────────
 
 function ProductCardSkeleton() {
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden animate-pulse">
-      <div className="aspect-square bg-gray-200" />
+    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden animate-pulse">
+      <div className="aspect-[4/5] bg-gray-200" />
       <div className="p-4 space-y-2">
         <div className="h-4 w-3/4 bg-gray-200 rounded" />
         <div className="h-5 w-1/3 bg-gray-100 rounded" />
       </div>
     </div>
-  );
-}
-
-function HeaderSkeleton() {
-  return (
-    <div className="animate-pulse">
-      <div className="h-7 w-48 bg-gray-200 rounded mb-1" />
-      <div className="h-4 w-32 bg-gray-100 rounded" />
-    </div>
-  );
-}
-
-// ─── Card de produto ──────────────────────────────────────────────────────────
-
-function ProductCard({ produto, lojaSlug }: { produto: Product; lojaSlug: string }) {
-  const imagem = produto.images?.[0];
-  const semEstoque = produto.stock === 0;
-
-  return (
-    <Link
-      href={`/${lojaSlug}/produtos/${produto.slug}`}
-      className="group bg-white rounded-2xl border border-gray-200 overflow-hidden hover:shadow-md hover:border-gray-300 transition-all duration-200 block"
-    >
-      <div className="aspect-square bg-gray-100 overflow-hidden relative">
-        {imagem ? (
-          <img
-            src={imagem}
-            alt={produto.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-300">
-            <IconImage className="size-12" />
-          </div>
-        )}
-        {semEstoque && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-            <span className="bg-white text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-full">
-              Sem estoque
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="p-4">
-        <p className="text-sm font-medium text-gray-900 leading-snug line-clamp-2">{produto.name}</p>
-        <p className="mt-1.5 text-base font-bold text-indigo-600">{formatBRL(produto.price)}</p>
-        <span className="mt-3 flex items-center justify-center w-full py-2 rounded-xl bg-indigo-600 group-hover:bg-indigo-700 text-white text-xs font-semibold transition-colors">
-          Ver produto
-        </span>
-      </div>
-    </Link>
   );
 }
 
@@ -146,95 +57,13 @@ function LojaNotFound() {
   );
 }
 
-// ─── Componente de paginação numérica ─────────────────────────────────────────
+// ─── Ícone de ordenação ──────────────────────────────────────────────────────
 
-function PaginacaoNumerica({
-  currentPage,
-  lastPage,
-  slug,
-  search,
-}: {
-  currentPage: number;
-  lastPage: number;
-  slug: string;
-  search: string;
-}) {
-  const basePath = `/${slug}/produtos`;
-
-  function buildHref(page: number): string {
-    const params = new URLSearchParams();
-    if (search) params.set('search', search);
-    if (page > 1) params.set('page', String(page));
-    const qs = params.toString();
-    return qs ? `${basePath}?${qs}` : basePath;
-  }
-
-  const paginas: number[] = [];
-  const delta = 2;
-  const inicio = Math.max(1, currentPage - delta);
-  const fim = Math.min(lastPage, currentPage + delta);
-  for (let i = inicio; i <= fim; i++) {
-    paginas.push(i);
-  }
-
-  if (lastPage <= 1) return null;
-
+function IconChevronDown({ className }: { className?: string }) {
   return (
-    <nav className="flex items-center justify-center gap-1 mt-8" aria-label="Paginação">
-      {currentPage > 1 && (
-        <Link
-          href={buildHref(currentPage - 1)}
-          className="inline-flex items-center justify-center size-10 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-colors"
-          aria-label="Página anterior"
-        >
-          <IconChevronLeft className="size-5" />
-        </Link>
-      )}
-      {paginas[0]! > 1 && (
-        <>
-          <Link
-            href={buildHref(1)}
-            className="inline-flex items-center justify-center size-10 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-colors text-sm font-medium"
-          >
-            1
-          </Link>
-          {paginas[0]! > 2 && <span className="px-2 text-gray-400">…</span>}
-        </>
-      )}
-      {paginas.map((p) => (
-        <Link
-          key={p}
-          href={buildHref(p)}
-          className={`inline-flex items-center justify-center size-10 rounded-lg text-sm font-medium transition-colors ${
-            p === currentPage
-              ? 'bg-indigo-600 text-white border border-indigo-600'
-              : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-          }`}
-        >
-          {p}
-        </Link>
-      ))}
-      {paginas[paginas.length - 1]! < lastPage && (
-        <>
-          {paginas[paginas.length - 1]! < lastPage - 1 && <span className="px-2 text-gray-400">…</span>}
-          <Link
-            href={buildHref(lastPage)}
-            className="inline-flex items-center justify-center size-10 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-colors text-sm font-medium"
-          >
-            {lastPage}
-          </Link>
-        </>
-      )}
-      {currentPage < lastPage && (
-        <Link
-          href={buildHref(currentPage + 1)}
-          className="inline-flex items-center justify-center size-10 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-colors"
-          aria-label="Próxima página"
-        >
-          <IconChevronRight className="size-5" />
-        </Link>
-      )}
-    </nav>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+    </svg>
   );
 }
 
@@ -244,165 +73,202 @@ const PER_PAGE = 12;
 
 export default function CatalogoProdutosPage() {
   const params = useParams();
-  const searchParams = useSearchParams();
   const slug = params?.slug as string;
 
-  const router = useRouter();
-  const pageFromUrl = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
-  const searchFromUrl = searchParams.get('search') ?? '';
-
+  const [loja, setLoja] = useState<Tenant | null>(null);
   const [produtos, setProdutos] = useState<Product[]>([]);
-  const [buscaInput, setBuscaInput] = useState(searchFromUrl);
-
-  // Sincroniza input com URL quando a navegação é externa (ex: link, voltar)
-  useEffect(() => {
-    setBuscaInput((prev) => (prev !== searchFromUrl ? searchFromUrl : prev));
-  }, [searchFromUrl]);
-  const [currentPage, setCurrentPage] = useState(pageFromUrl);
-  const [lastPage, setLastPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [sort, setSort] = useState('relevance');
   const [notFound, setNotFound] = useState(false);
 
   // Carrega info da loja (só uma vez)
   useEffect(() => {
     if (!slug) return;
-    getInfoLoja(slug).catch(() => setNotFound(true));
+
+    getInfoLoja(slug)
+      .then((data) => setLoja(data))
+      .catch(() => setNotFound(true));
   }, [slug]);
 
-  // Carrega produtos paginados (fonte única: URL)
+  // Carrega produtos iniciais
   const carregarProdutos = useCallback(
-    async (page: number, termoBusca: string) => {
-      setLoading(true);
+    async (pageNum: number, busca: string, resetar = false) => {
+      if (resetar) {
+        setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
+
       try {
         const result = await listarProdutosPublicos(slug, {
-          page,
+          page: pageNum,
           per_page: PER_PAGE,
-          ...(termoBusca ? { search: termoBusca } : {}),
+          ...(busca ? { search: busca } : {}),
         });
 
-        setProdutos(result.data);
-        setCurrentPage(result.meta.current_page);
-        setLastPage(result.meta.last_page);
+        if (resetar) {
+          setProdutos(result.data);
+        } else {
+          setProdutos((prev) => [...prev, ...result.data]);
+        }
+
         setTotal(result.meta.total);
+        setPage(result.meta.current_page);
+        setHasMore(result.meta.current_page < result.meta.last_page);
       } catch {
         setNotFound(true);
       } finally {
         setLoading(false);
+        setLoadingMore(false);
       }
     },
     [slug],
   );
 
-  // Debounce: ao digitar na busca, atualiza URL (page volta para 1 ao buscar/limpar)
-  useEffect(() => {
-    const termo = buscaInput.trim();
-    const searchNaUrl = searchParams.get('search') ?? '';
-    if (termo === searchNaUrl) return;
-
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams();
-      if (termo) params.set('search', termo);
-      const targetUrl = `/${slug}/produtos${params.toString() ? `?${params.toString()}` : ''}`;
-      router.replace(targetUrl);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [buscaInput, slug, router, searchParams]);
-
-  // Carrega produtos quando page ou search mudam na URL
-  const pageParam = searchParams.get('page') ?? '1';
-  const searchParam = searchParams.get('search') ?? '';
+  // Carrega produtos ao montar
   useEffect(() => {
     if (!slug) return;
-    const page = Math.max(1, parseInt(pageParam, 10) || 1);
-    carregarProdutos(page, searchParam);
-  }, [slug, pageParam, searchParam, carregarProdutos]);
+    carregarProdutos(1, '', true);
+  }, [slug, carregarProdutos]);
 
-  function limparBusca() {
-    setBuscaInput('');
-  }
+  // Debounce na busca
+  useEffect(() => {
+    const termo = searchQuery.trim();
+    const timer = setTimeout(() => {
+      setPage(1);
+      carregarProdutos(1, termo, true);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery, carregarProdutos]);
+
+  const handleCarregarMais = () => {
+    if (!loadingMore && hasMore) {
+      carregarProdutos(page + 1, searchQuery, false);
+    }
+  };
+
+  const handleSearchChange = (query: string) => {
+    setSearchQuery(query);
+  };
+
+  const handleCategoryChange = (categoryId: string) => {
+    setActiveCategory(categoryId);
+  };
+
+  const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setSort(e.target.value);
+  };
 
   if (!loading && notFound) return <LojaNotFound />;
 
-  const buscaAtiva = buscaInput.trim().length > 0;
+  // Filtra produtos client-side
+  let produtosFiltrados = [...produtos];
+  const productCategories = Array.from(new Set(produtos.map((produto) => produto.category).filter((category): category is string => Boolean(category))));
+
+  if (activeCategory.startsWith('category:')) {
+    const category = activeCategory.slice('category:'.length);
+    produtosFiltrados = produtosFiltrados.filter((produto) => produto.category === category);
+  }
+
+  // Filtro por busca
+  if (searchQuery.trim()) {
+    produtosFiltrados = produtosFiltrados.filter((p) =>
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()),
+    );
+  }
+
+  // Ordenação
+  if (sort === 'price_asc') {
+    produtosFiltrados.sort((a, b) => a.price - b.price);
+  } else if (sort === 'price_desc') {
+    produtosFiltrados.sort((a, b) => b.price - a.price);
+  } else if (sort === 'newest') {
+    produtosFiltrados.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  const buscaAtiva = searchQuery.trim().length > 0;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+    <div className="min-h-screen bg-gray-50">
+      <CatalogHeader
+        loja={loja}
+        lojaSlug={slug}
+        searchQuery={searchQuery}
+        onSearchChange={handleSearchChange}
+      />
 
-      {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-        <div>
-          <Link
-            href={`/${slug}`}
-            className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-indigo-600 mb-3 transition-colors group"
-          >
-            <IconChevronLeft className="size-4 group-hover:-translate-x-0.5 transition-transform" />
-            Voltar para a loja
-          </Link>
+      <CategoryFilter
+        activeCategory={activeCategory}
+        onCategoryChange={handleCategoryChange}
+        productCategories={productCategories}
+      />
 
-          {loading ? (
-            <HeaderSkeleton />
-          ) : (
-            <>
-              <h1 className="text-2xl font-bold text-gray-900">Catálogo</h1>
-              {total > 0 && (
-                <p className="text-sm text-gray-500 mt-0.5">
-                  {total} {total === 1 ? 'produto disponível' : 'produtos disponíveis'}
-                </p>
-              )}
-            </>
-          )}
-        </div>
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+        {/* Toolbar */}
+        <div className="flex items-center justify-between mb-6">
+          <p className="text-sm text-gray-600">
+            {loading ? (
+              <span className="inline-block h-5 w-32 bg-gray-200 rounded animate-pulse" />
+            ) : (
+              `${produtosFiltrados.length} ${produtosFiltrados.length === 1 ? 'produto disponível' : 'produtos disponíveis'}`
+            )}
+          </p>
 
-        {/* Campo de busca */}
-        <div className="relative w-full sm:w-72">
-          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-400 pointer-events-none" />
-          <input
-            type="search"
-            value={buscaInput}
-            onChange={(e) => setBuscaInput(e.target.value)}
-            placeholder="Buscar produtos..."
-            className="w-full pl-9 pr-9 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent placeholder:text-gray-400"
-          />
-          {buscaInput && (
-            <button
-              onClick={limparBusca}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-              aria-label="Limpar busca"
+          {/* Select de ordenação */}
+          <div className="relative">
+            <select
+              value={sort}
+              onChange={handleSortChange}
+              className="appearance-none pl-4 pr-10 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer"
             >
-              <IconX className="size-4" />
-            </button>
-          )}
+              <option value="relevance">Relevância</option>
+              <option value="price_asc">Menor preço</option>
+              <option value="price_desc">Maior preço</option>
+              <option value="newest">Mais recentes</option>
+            </select>
+            <IconChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-gray-400 pointer-events-none" />
+          </div>
         </div>
-      </div>
 
-      {/* Grid de produtos */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-        {loading
-          ? Array.from({ length: PER_PAGE }).map((_, i) => <ProductCardSkeleton key={i} />)
-          : produtos.length === 0
-            ? <EmptyState buscaAtiva={buscaAtiva} />
-            : produtos.map((produto) => (
-                <ProductCard key={produto.id} produto={produto} lojaSlug={slug} />
-              ))}
-      </div>
+        {/* Grid de produtos */}
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {loading
+            ? Array.from({ length: PER_PAGE }).map((_, i) => <ProductCardSkeleton key={i} />)
+            : produtosFiltrados.length === 0
+              ? <EmptyState buscaAtiva={buscaAtiva} />
+              : produtosFiltrados.map((produto) => (
+                  <ProductCard key={produto.id} produto={produto} lojaSlug={slug} />
+                ))}
+        </div>
 
-      {/* Paginação numérica */}
-      {!loading && produtos.length > 0 && (
-        <PaginacaoNumerica
-          currentPage={currentPage}
-          lastPage={lastPage}
-          slug={slug}
-          search={searchParam}
-        />
-      )}
+        {/* Botão "Carregar mais" */}
+        {!loading && hasMore && produtosFiltrados.length > 0 && (
+          <div className="mt-8 flex justify-center">
+            <button
+              onClick={handleCarregarMais}
+              disabled={loadingMore}
+              className="inline-flex items-center gap-2 px-8 py-3 rounded-full border-2 border-orange-300 text-orange-600 font-semibold text-sm hover:bg-orange-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loadingMore ? 'Carregando...' : 'Carregar mais produtos'}
+            </button>
+          </div>
+        )}
+      </main>
 
-      {/* Rodapé de paginação */}
-      {!loading && produtos.length > 0 && (
-        <p className="mt-6 text-center text-xs text-gray-400">
-          Página {currentPage} de {lastPage} — {total} {total === 1 ? 'produto' : 'produtos'} no total
-        </p>
-      )}
+      {/* Seção de avaliação do vendedor com reviews */}
+      <VendorRatingWithReviews slug={slug} />
+
+      {/* Seção de compra segura com Mercado Pago */}
+      <SecureShoppingSection />
+
+      {/* Footer */}
+      <LojaFooter loja={loja} lojaSlug={slug} />
     </div>
   );
 }

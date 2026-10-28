@@ -11,7 +11,7 @@ COPY frontend/package*.json ./
 # Instalar dependências
 RUN npm ci
 
-# Copiar código fonte (será sobrescrito pelo volume em dev)
+# Copiar código fonte para a imagem de desenvolvimento
 COPY frontend/ ./
 
 # Expor porta

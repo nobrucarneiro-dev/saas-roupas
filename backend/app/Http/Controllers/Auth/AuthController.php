@@ -378,6 +378,7 @@ class AuthController extends Controller
                 'slug'      => $request->loja_slug,
                 'whatsapp'  => $request->whatsapp,
                 'instagram' => $request->instagram ?? '',
+                'business_segment' => $request->business_segment,
                 'active'    => true,
             ]);
         } catch (\Illuminate\Database\QueryException $e) {

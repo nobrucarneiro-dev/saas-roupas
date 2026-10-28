@@ -30,6 +30,9 @@ class CadastroRequest extends FormRequest
             'loja_slug' => Str::slug($this->loja_slug ?? ''),
             'instagram' => $instagram,
             'whatsapp'  => $whatsapp,
+            // Mantém compatibilidade com integrações e clientes anteriores aos
+            // perfis de negócio. Novos cadastros podem escolher outro segmento.
+            'business_segment' => $this->input('business_segment') ?: 'fashion',
         ]);
     }
 
@@ -49,6 +52,7 @@ class CadastroRequest extends FormRequest
             ],
             'whatsapp'              => ['required', 'string', 'max:20'],
             'instagram'            => ['nullable', 'string', 'max:255'],
+            'business_segment'     => ['required', 'string', Rule::in(['fashion', 'crafts', 'auto_parts', 'beauty'])],
             'plan'                  => ['required', 'string', Rule::in(['basic'])],
         ];
     }

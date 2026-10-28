@@ -18,10 +18,12 @@ class SubscriptionTest extends TestCase
     private Tenant $tenantPlus;
     private User $userBasic;
     private User $userPlus;
+    private string $webhookSecret = 'subscription_webhook_secret';
 
     protected function setUp(): void
     {
         parent::setUp();
+        config(['services.mercadopago.webhook_secret' => $this->webhookSecret]);
 
         // Criar tenant com plano Basic
         $this->tenantBasic = Tenant::create([
@@ -70,6 +72,18 @@ class SubscriptionTest extends TestCase
             'password' => bcrypt('password'),
             'role' => 'tenant_owner',
         ]);
+    }
+
+    private function webhookHeaders(string $dataId): array
+    {
+        $timestamp = time();
+        $requestId = 'req_' . $dataId;
+        $manifest = "id:{$dataId};request-id:{$requestId};ts:{$timestamp};";
+
+        return [
+            'x-signature' => "ts={$timestamp},v1=" . hash_hmac('sha256', $manifest, $this->webhookSecret),
+            'x-request-id' => $requestId,
+        ];
     }
 
     public function test_listar_assinatura_atual()
@@ -187,7 +201,11 @@ class SubscriptionTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson('/api/webhook/mercadopago/subscription', $payload);
+        $response = $this->postJson(
+            '/api/webhook/mercadopago/subscription',
+            $payload,
+            $this->webhookHeaders('preapproval_webhook_test')
+        );
 
         $response->assertStatus(200);
 
@@ -227,7 +245,11 @@ class SubscriptionTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson('/api/webhook/mercadopago/subscription', $payload);
+        $response = $this->postJson(
+            '/api/webhook/mercadopago/subscription',
+            $payload,
+            $this->webhookHeaders('preapproval_cancel_test')
+        );
 
         $response->assertStatus(200);
 

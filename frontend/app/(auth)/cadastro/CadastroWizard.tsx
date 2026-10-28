@@ -2,6 +2,7 @@
 
 import { useState, FormEvent, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { cadastro } from '@/services/auth';
 import { isAxiosError } from 'axios';
 import type { CadastroForm } from '@/types';
@@ -9,7 +10,6 @@ import type { CadastroForm } from '@/types';
 const STEPS = [
   { id: 1, title: 'Conta', short: 'Conta' },
   { id: 2, title: 'Loja', short: 'Loja' },
-  { id: 3, title: 'Plano', short: 'Plano' },
 ];
 
 function slugify(text: string): string {
@@ -32,11 +32,13 @@ interface FieldErrors {
   loja_slug?: string[];
   whatsapp?: string[];
   instagram?: string[];
+  business_segment?: string[];
   plan?: string[];
 }
 
 export default function CadastroWizard() {
   const router = useRouter();
+  const storefrontBaseUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://feirafy.com.br').replace(/^https?:\/\//, '').replace(/\/$/, '');
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
@@ -51,6 +53,7 @@ export default function CadastroWizard() {
     loja_slug: '',
     whatsapp: '',
     instagram: '',
+    business_segment: 'fashion',
     plan: 'basic',
   });
 
@@ -78,7 +81,7 @@ export default function CadastroWizard() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (step < 3) {
+    if (step < 2) {
       setStep((s) => s + 1);
       setGlobalError(null);
       setFieldErrors({});
@@ -91,7 +94,7 @@ export default function CadastroWizard() {
 
     try {
       await cadastro(form);
-      router.push('/painel');
+      router.push('/painel/produtos/novo?onboarding=1');
     } catch (err) {
       setLoading(false);
       if (isAxiosError(err)) {
@@ -127,9 +130,9 @@ export default function CadastroWizard() {
     ].join(' ');
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <div className="text-center space-y-1">
-        <h1 className="text-2xl font-bold text-gray-900">Criar sua conta</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Criar sua conta</h1>
         <p className="text-sm text-gray-500">
           Cadastre sua loja em poucos passos
         </p>
@@ -150,7 +153,7 @@ export default function CadastroWizard() {
           <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
             <div
               className="h-full bg-orange-500 rounded-full transition-all duration-300"
-              style={{ width: `${(step / 3) * 100}%` }}
+              style={{ width: `${(step / 2) * 100}%` }}
             />
         </div>
       </div>
@@ -278,8 +281,27 @@ export default function CadastroWizard() {
             />
             {fieldErrors.loja_slug && <p className="text-xs text-red-600">{fieldErrors.loja_slug[0]}</p>}
             <p className="text-xs text-gray-400">
-              Gerado automaticamente. Sua loja ficará em: seusite.com/{form.loja_slug || 'minha-loja'}
+              Sua loja ficará em: {storefrontBaseUrl}/{form.loja_slug || 'minha-loja'}
             </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="business_segment" className="block text-sm font-medium text-gray-700">
+              O que você vende?
+            </label>
+            <select
+              id="business_segment"
+              value={form.business_segment}
+              onChange={(e) => setForm((p) => ({ ...p, business_segment: e.target.value as CadastroForm['business_segment'] }))}
+              disabled={loading}
+              className={inputClass(!!fieldErrors.business_segment, loading)}
+            >
+              <option value="fashion">Moda e vestuário</option>
+              <option value="crafts">Artesanato e personalizados</option>
+              <option value="auto_parts">Faróis e autopeças</option>
+              <option value="beauty">Cosméticos e perfumes</option>
+            </select>
+            <p className="text-xs text-gray-400">Isso adapta o cadastro de produtos e pode ser alterado depois.</p>
           </div>
 
           <div className="space-y-1.5">
@@ -317,64 +339,6 @@ export default function CadastroWizard() {
         </div>
       )}
 
-      {/* Step 3 — Plano */}
-      {step === 3 && (
-        <div className="space-y-4">
-          <div className="grid gap-4">
-            {/* Basic — selecionável */}
-            <label
-              htmlFor="plan-basic"
-              className={[
-                'block p-4 rounded-xl border-2 cursor-pointer transition-all',
-                form.plan === 'basic'
-                  ? 'border-orange-600 bg-orange-50 ring-2 ring-orange-600/20'
-                  : 'border-gray-200 bg-white hover:border-gray-300',
-              ].join(' ')}
-            >
-              <input
-                id="plan-basic"
-                type="radio"
-                name="plan"
-                value="basic"
-                checked={form.plan === 'basic'}
-                onChange={() => setForm((p) => ({ ...p, plan: 'basic' }))}
-                className="sr-only"
-              />
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="font-semibold text-gray-900">Basic</span>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Trial de 14 dias grátis. Até 50 produtos.
-                  </p>
-                  <p className="text-lg font-bold text-orange-600 mt-2">Grátis</p>
-                </div>
-                <span className="shrink-0 w-5 h-5 rounded-full border-2 border-orange-600 flex items-center justify-center">
-                  {form.plan === 'basic' && (
-                    <span className="w-2 h-2 rounded-full bg-orange-600" />
-                  )}
-                </span>
-              </div>
-            </label>
-
-            {/* Plus — desabilitado */}
-            <div className="block p-4 rounded-xl border-2 border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="font-semibold text-gray-700">Plus</span>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Produtos ilimitados + checkout online.
-                  </p>
-                  <p className="text-sm text-amber-600 font-medium mt-2">Em breve</p>
-                </div>
-                <span className="shrink-0 px-2 py-0.5 text-xs font-medium bg-gray-200 text-gray-600 rounded">
-                  Indisponível
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="flex gap-3">
         {step > 1 && (
           <button
@@ -388,10 +352,10 @@ export default function CadastroWizard() {
         )}
         <button
           type="submit"
-          disabled={loading || (step < 3 && !canGoNext())}
+          disabled={loading || !canGoNext()}
           className={[
             'flex-1 py-2.5 px-4 text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2',
-            step < 3
+            step < 2
               ? 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white disabled:opacity-60 disabled:cursor-not-allowed'
               : 'bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white disabled:opacity-60 disabled:cursor-not-allowed',
           ].join(' ')}
@@ -401,19 +365,19 @@ export default function CadastroWizard() {
               <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true" />
               Criando conta...
             </>
-          ) : step < 3 ? (
+          ) : step < 2 ? (
             'Próximo'
           ) : (
-            'Criar conta e acessar'
+            'Criar loja e cadastrar produto'
           )}
         </button>
       </div>
 
       <p className="text-center text-sm text-gray-500">
         Já tem conta?{' '}
-        <a href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
+        <Link href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
           Entrar
-        </a>
+        </Link>
       </p>
     </form>
   );

@@ -14,7 +14,7 @@ class UpdatePedidoStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => ['required', 'string', 'in:new,paid,shipped,delivered'],
+            'status' => ['required', 'string', 'in:new,pending_payment,paid,shipped,delivered,cancelled'],
         ];
     }
 
@@ -22,7 +22,7 @@ class UpdatePedidoStatusRequest extends FormRequest
     {
         return [
             'status.required' => 'O status é obrigatório.',
-            'status.in'       => 'Status inválido. Os valores aceitos são: new, paid, shipped, delivered.',
+            'status.in'       => 'Status inválido. Os valores aceitos são: new, pending_payment, paid, shipped, delivered e cancelled.',
         ];
     }
 }

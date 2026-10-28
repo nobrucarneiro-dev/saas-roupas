@@ -40,7 +40,8 @@ export async function registrarPedidoPublico(
   dados: {
     customer_name: string;
     customer_phone: string;
-    items: Array<{ product_id: string; quantity: number }>;
+    items: Array<{ product_id: string; quantity: number; variant_id?: string; size?: string; color?: string }>;
+    tracking_source?: string;
   },
 ): Promise<{ id: string }> {
   const response = await api.post<ApiResponse<{ id: string }>>(`/api/${slug}/pedidos`, dados);

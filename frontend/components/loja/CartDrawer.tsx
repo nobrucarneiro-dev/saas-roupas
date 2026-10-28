@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCarrinho, CarrinhoItem } from '@/hooks/useCarrinho';
 import { registrarPedidoPublico } from '@/services/lojaPublica';
-import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import type { Tenant } from '@/types';
 import { formatBRL, toFloat } from '@/lib/formatters';
+import { getTrackingContext } from '@/services/funnelAnalytics';
 
 // ─── Gerador de mensagem WhatsApp com todos os itens ──────────────────────────
 
@@ -16,6 +16,7 @@ function gerarMensagemCarrinho(items: CarrinhoItem[], lojaSlug: string): string 
   items.forEach((item, i) => {
     linhas.push(`*${i + 1}. ${item.product_name}*`);
     if (item.size) linhas.push(`   Tamanho: ${item.size}`);
+    if (item.color) linhas.push(`   Cor: ${item.color}`);
     linhas.push(`   Qtd: ${item.quantity}`);
     linhas.push(`   Preço unitário: ${formatBRL(item.product_price)}`);
     linhas.push(`   Subtotal: ${formatBRL(toFloat(item.product_price) * item.quantity)}`);
@@ -104,14 +105,16 @@ function IconCartEmpty({ className }: { className?: string }) {
 function ItemCarrinho({
   item,
   onRemover,
+  onQuantidade,
 }: {
   item: CarrinhoItem;
   onRemover: () => void;
+  onQuantidade: (quantidade: number) => void;
 }) {
   return (
-    <li className="flex gap-3 py-4 border-b border-gray-100 last:border-0">
+    <li className="flex gap-3 border-b border-[#eef0ee] py-5 last:border-0">
       {/* Imagem */}
-      <div className="w-16 h-16 flex-shrink-0 rounded-xl overflow-hidden bg-gray-100">
+      <div className="h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-[#f3f5f3]">
         {item.imagem ? (
           <img
             src={item.imagem}
@@ -130,18 +133,18 @@ function ItemCarrinho({
         <p className="text-sm font-semibold text-gray-900 leading-snug truncate">
           {item.product_name}
         </p>
-        <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500">
-          {item.size && <span>Tamanho: {item.size}</span>}
-          <span>Qtd: {item.quantity}</span>
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-[#737973]">
+          {item.size && <span className="rounded-md bg-[#eff6f1] px-2 py-0.5 font-semibold text-[#55755d]">Tam. {item.size}</span>}
+          {item.color && <span className="rounded-md bg-[#f5f1ea] px-2 py-0.5 font-semibold text-[#745f43]">Cor: {item.color}</span>}
         </div>
-        <p className="mt-1.5 text-sm font-bold text-orange-600">
+        <p className="mt-2 text-sm font-extrabold text-[#202220]">
           {formatBRL(toFloat(item.product_price) * item.quantity)}
         </p>
-        {item.quantity > 1 && (
-          <p className="text-[11px] text-gray-400">
-            {formatBRL(item.product_price)} × {item.quantity}
-          </p>
-        )}
+        <div className="mt-2 inline-flex h-8 items-center overflow-hidden rounded-lg border border-[#dfe5e0] bg-white">
+          <button type="button" onClick={() => onQuantidade(item.quantity - 1)} disabled={item.quantity <= 1} className="flex h-full w-8 items-center justify-center text-base font-bold text-[#646a65] transition hover:bg-[#f1f7f2] disabled:cursor-not-allowed disabled:opacity-30" aria-label={`Diminuir quantidade de ${item.product_name}`}>−</button>
+          <span className="min-w-8 text-center text-xs font-bold text-[#252825]">{item.quantity}</span>
+          <button type="button" onClick={() => onQuantidade(item.quantity + 1)} disabled={item.available_stock !== undefined && item.quantity >= item.available_stock} className="flex h-full w-8 items-center justify-center text-base font-bold text-[#646a65] transition hover:bg-[#f1f7f2] disabled:cursor-not-allowed disabled:opacity-30" aria-label={`Aumentar quantidade de ${item.product_name}`}>+</button>
+        </div>
       </div>
 
       {/* Remover */}
@@ -158,28 +161,24 @@ function ItemCarrinho({
 
 // ─── Botão Checkout PLUS ──────────────────────────────────────────────────────
 
-function BotaoCheckoutPlus({ lojaSlug, disabled }: { lojaSlug: string; disabled: boolean }) {
+function BotaoCheckoutPlus({ lojaSlug, disabled, onNavigate }: { lojaSlug: string; disabled: boolean; onNavigate: () => void }) {
   const router = useRouter();
-  const { isLoggedIn, loading } = useCustomerAuth(lojaSlug);
 
   const handleCheckout = () => {
-    if (!isLoggedIn) {
-      router.push(`/${lojaSlug}/entrar?redirect=checkout`);
-      return;
-    }
+    onNavigate();
     router.push(`/${lojaSlug}/checkout`);
   };
 
   return (
     <button
       onClick={handleCheckout}
-      disabled={disabled || loading}
-      className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-orange-500 hover:bg-orange-600 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
+      disabled={disabled}
+      className="inline-flex w-full items-center justify-center gap-3 rounded-xl bg-[#171717] px-6 py-4 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2b2b2b] hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:active:scale-100"
     >
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-6">
         <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
       </svg>
-      {loading ? 'Carregando...' : isLoggedIn ? 'Finalizar compra' : 'Entrar para comprar'}
+      Finalizar compra
     </button>
   );
 }
@@ -196,7 +195,7 @@ interface CartDrawerProps {
 // ─── Componente principal ─────────────────────────────────────────────────────
 
 export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDrawerProps) {
-  const { items, totalItens, totalValor, removerItem, limparCarrinho } = useCarrinho(lojaSlug);
+  const { items, totalItens, totalValor, alterarQuantidade, removerItem, limparCarrinho } = useCarrinho(lojaSlug);
   const drawerRef = useRef<HTMLDivElement>(null);
   const [isRegistrandoPedido, setIsRegistrandoPedido] = useState(false);
 
@@ -236,7 +235,11 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
         items: items.map((item) => ({
           product_id: item.product_id,
           quantity: item.quantity,
+          variant_id: item.variant_id,
+          size: item.size,
+          color: item.color,
         })),
+        tracking_source: getTrackingContext(lojaSlug).tracking_source,
       });
     } catch {
       // Não bloqueia o fluxo de compra por erro ao registrar no backend.
@@ -253,7 +256,7 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
       <div
         onClick={onClose}
         aria-hidden="true"
-        className={`fixed inset-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity duration-300 ${
+        className={`fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] transition-opacity duration-300 ${
           isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       />
@@ -264,14 +267,15 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
         role="dialog"
         aria-modal="true"
         aria-label="Carrinho de compras"
-        className={`fixed top-0 right-0 z-50 h-full w-full max-w-sm bg-white shadow-2xl flex flex-col transition-transform duration-300 ease-in-out ${
+        className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-[-24px_0_70px_rgba(0,0,0,0.14)] transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div className="flex items-center justify-between border-b border-[#e9ece9] bg-[#fbfcfb] px-5 py-5 sm:px-6">
           <div>
-            <h2 className="font-bold text-gray-900 text-lg leading-none">Carrinho</h2>
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#6e9d7b]">Sua seleção</p>
+            <h2 className="text-xl font-extrabold leading-none tracking-tight text-[#1d201d]">Carrinho</h2>
             {totalItens > 0 && (
               <p className="text-xs text-gray-500 mt-0.5">
                 {totalItens} {totalItens === 1 ? 'item' : 'itens'}
@@ -298,11 +302,11 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
         </div>
 
         {/* Lista de itens */}
-        <div className="flex-1 overflow-y-auto px-5">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-6">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center py-16">
-              <IconCartEmpty className="size-16 text-gray-200 mb-4" />
-              <p className="text-gray-500 font-medium">Seu carrinho está vazio</p>
+              <span className="mb-4 flex size-20 items-center justify-center rounded-full bg-[#eff6f1] text-[#8eb297]"><IconCartEmpty className="size-10" /></span>
+              <p className="font-bold text-[#343834]">Seu carrinho está vazio</p>
               <p className="text-xs text-gray-400 mt-1">
                 Adicione produtos para continuar
               </p>
@@ -311,9 +315,10 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
             <ul>
               {items.map((item) => (
                 <ItemCarrinho
-                  key={`${item.product_id}__${item.size ?? ''}`}
+                  key={`${item.product_id}__${item.variant_id ?? ''}__${item.size ?? ''}__${item.color ?? ''}`}
                   item={item}
-                  onRemover={() => removerItem(item.product_id, item.size)}
+                  onRemover={() => removerItem(item.product_id, item.variant_id, item.size, item.color)}
+                  onQuantidade={(quantity) => alterarQuantidade(item.product_id, item.variant_id, item.size, item.color, quantity)}
                 />
               ))}
             </ul>
@@ -322,7 +327,7 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
 
         {/* Rodapé com total e botão WhatsApp */}
         {items.length > 0 && (
-          <div className="border-t border-gray-100 px-5 py-5 space-y-4 bg-white">
+          <div className="space-y-4 border-t border-[#e5e9e6] bg-[#fbfcfb] px-5 py-5 sm:px-6">
             {/* Resumo de valores */}
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-600 font-medium">Total</span>
@@ -334,7 +339,7 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
             {/* Botão Checkout (PLUS) ou WhatsApp (BASIC) */}
             {isPlanPlus ? (
               <>
-                <BotaoCheckoutPlus lojaSlug={lojaSlug} disabled={false} />
+                <BotaoCheckoutPlus lojaSlug={lojaSlug} disabled={false} onNavigate={onClose} />
                 <p className="text-[11px] text-gray-400 text-center leading-relaxed">
                   Pagamento seguro via Mercado Pago
                 </p>
@@ -344,7 +349,7 @@ export default function CartDrawer({ lojaSlug, tenant, isOpen, onClose }: CartDr
                 <button
                   onClick={handleEnviarWhatsApp}
                   disabled={isRegistrandoPedido}
-                  className="w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-base font-bold bg-green-500 hover:bg-green-600 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed disabled:active:scale-100 text-white rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
+                  className="inline-flex w-full items-center justify-center gap-3 rounded-xl bg-[#6f9f7c] px-6 py-4 text-base font-bold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#5f8d6b] hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 disabled:active:scale-100"
                 >
                   <IconWhatsApp className="size-6 flex-shrink-0" />
                   {isRegistrandoPedido ? 'Registrando pedido...' : 'Enviar pedido via WhatsApp'}

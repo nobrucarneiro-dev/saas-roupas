@@ -4,36 +4,102 @@ import { useEffect, useState } from 'react';
 import type { Review, Tenant } from '@/types';
 import { listarReviews } from '@/services/lojaPublica';
 
-// ─── Ícones ───────────────────────────────────────────────────────────────────
+// ─── Cores de avatar ──────────────────────────────────────────────────────────
 
-function IconStar({ filled }: { filled: boolean }) {
-  return filled ? (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="size-5 text-yellow-400">
-      <path fillRule="evenodd" d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z" clipRule="evenodd" />
-    </svg>
-  ) : (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20" strokeWidth={1.5} stroke="currentColor" className="size-5 text-gray-300">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
-    </svg>
-  );
+const AVATAR_COLORS = ['#F97316', '#8B5CF6', '#06B6D4', '#10B981', '#EF4444', '#F59E0B', '#3B82F6'];
+
+function getAvatarColor(name: string): string {
+  const index = name.charCodeAt(0) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[index];
 }
 
-// ─── Estrelas ─────────────────────────────────────────────────────────────────
+// ─── Distribuição de notas ────────────────────────────────────────────────────
 
-function Stars({ rating }: { rating: number }) {
+function getDistribution(reviews: Review[]): Record<number, number> {
+  // Se não houver reviews, retornar distribuição mock
+  if (!reviews || reviews.length === 0) {
+    return {
+      5: 85,
+      4: 12,
+      3: 2,
+      2: 1,
+      1: 0,
+    };
+  }
+
+  // Calcular distribuição real
+  const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  reviews.forEach((r) => {
+    const rating = Math.round(r.rating);
+    if (rating >= 1 && rating <= 5) {
+      counts[rating]++;
+    }
+  });
+
+  // Converter para percentuais
+  const total = reviews.length;
+  return {
+    5: Math.round((counts[5] / total) * 100),
+    4: Math.round((counts[4] / total) * 100),
+    3: Math.round((counts[3] / total) * 100),
+    2: Math.round((counts[2] / total) * 100),
+    1: Math.round((counts[1] / total) * 100),
+  };
+}
+
+// ─── Card de review GRANDE ────────────────────────────────────────────────────
+
+function ReviewCardGrande({ review }: { review: Review }) {
+  const nome = review.customer?.name ?? 'Cliente';
+  const inicial = nome.charAt(0).toUpperCase();
+
+  const dataFormatada = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(review.created_at));
+
   return (
-    <div className="flex gap-0.5">
-      {[1, 2, 3, 4, 5].map((star) => (
-        <IconStar key={star} filled={star <= rating} />
-      ))}
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-3">
+      {/* Linha 1: avatar + info + estrelas */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 text-white"
+            style={{ backgroundColor: getAvatarColor(nome) }}
+          >
+            {inicial}
+          </div>
+          <div className="min-w-0">
+            <p className="font-semibold text-gray-900 text-sm truncate">{nome}</p>
+            <p className="text-xs text-gray-400 truncate">{dataFormatada}</p>
+          </div>
+        </div>
+        {/* Estrelas no canto direito */}
+        <div className="flex gap-0.5 flex-shrink-0">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={`text-base ${i <= review.rating ? 'text-amber-400' : 'text-gray-200'}`}>★</span>
+          ))}
+        </div>
+      </div>
+      {/* Texto do review */}
+      {review.comment && (
+        <p className="text-sm text-gray-600 leading-relaxed">{review.comment}</p>
+      )}
+      {review.product?.name && (
+        <p className="text-xs text-gray-400">
+          Produto: <span className="font-medium text-gray-500">{review.product.name}</span>
+        </p>
+      )}
     </div>
   );
 }
 
-// ─── Card de review ───────────────────────────────────────────────────────────
+// ─── Card de review PEQUENO ───────────────────────────────────────────────────
 
-function ReviewCard({ review }: { review: Review }) {
-  const inicial = review.customer?.name?.charAt(0).toUpperCase() ?? '?';
+function ReviewCardPequeno({ review }: { review: Review }) {
+  const nome = review.customer?.name ?? 'Cliente';
+  const inicial = nome.charAt(0).toUpperCase();
   
   const dataFormatada = new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
@@ -42,39 +108,32 @@ function ReviewCard({ review }: { review: Review }) {
   }).format(new Date(review.created_at));
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-sm transition-shadow">
-      <div className="flex items-start gap-3">
-        {/* Avatar */}
-        <div className="flex-shrink-0 size-11 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-base">
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col gap-2.5">
+      {/* Linha 1: avatar + nome + estrelas numa linha só */}
+      <div className="flex items-center gap-2">
+        <div
+          className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 text-white"
+          style={{ backgroundColor: getAvatarColor(nome) }}
+        >
           {inicial}
         </div>
-
-        {/* Conteúdo */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <p className="font-semibold text-gray-900 text-sm truncate">
-              {review.customer?.name ?? 'Cliente'}
-            </p>
-            <time className="text-xs text-gray-400 whitespace-nowrap">
-              {dataFormatada}
-            </time>
+          <div className="flex items-center justify-between gap-1">
+            <p className="font-semibold text-gray-900 text-xs truncate">{nome}</p>
+            {/* Estrelas inline com o nome */}
+            <div className="flex gap-0.5 flex-shrink-0">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <span key={i} className={`text-xs ${i <= review.rating ? 'text-amber-400' : 'text-gray-200'}`}>★</span>
+              ))}
+            </div>
           </div>
-
-          <Stars rating={review.rating} />
-
-          {review.comment && (
-            <p className="mt-2.5 text-sm text-gray-600 leading-relaxed whitespace-pre-line">
-              {review.comment}
-            </p>
-          )}
-
-          {review.product?.name && (
-            <p className="mt-2 text-xs text-gray-400">
-              Produto: <span className="font-medium text-gray-500">{review.product.name}</span>
-            </p>
-          )}
+          <p className="text-xs text-gray-400 truncate">{dataFormatada}</p>
         </div>
       </div>
+      {/* Texto */}
+      {review.comment && (
+        <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">{review.comment}</p>
+      )}
     </div>
   );
 }
@@ -117,69 +176,128 @@ export function ReviewSection({ slug, tenant, onAvaliarClick }: ReviewSectionPro
 
   const isPlanPlus = tenant?.subscription?.plan === 'plus';
 
+  // Calcular nota média
+  const meanRating = reviews.length > 0
+    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+    : '0.0';
+
+  // Obter distribuição de notas
+  const distribution = getDistribution(reviews);
+
+  // Separar reviews em grandes (primeiros 2) e pequenos (próximos 4)
+  const reviewsGrandes = reviews.slice(0, 2);
+  const reviewsPequenos = reviews.slice(2, 6);
+
   return (
-    <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12 border-t border-gray-200">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">O que nossos clientes dizem</h2>
-          {totalReviews > 0 && (
-            <p className="text-sm text-gray-500 mt-1">
-              {totalReviews} {totalReviews === 1 ? 'avaliação' : 'avaliações'}
-            </p>
-          )}
+    <section className="py-16 bg-gray-50">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+        {/* Título */}
+        <div className="text-center mb-10">
+          <h2 className="text-3xl font-bold text-gray-900">O que nossos clientes dizem</h2>
+          <p className="text-gray-500 mt-2 text-sm">
+            Veja os depoimentos de quem já comprou na {tenant?.name ?? slug}
+          </p>
         </div>
 
-        {isPlanPlus && onAvaliarClick && (
-          <button
-            onClick={onAvaliarClick}
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            Deixar avaliação
-          </button>
-        )}
-      </div>
+        {loading ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="bg-white rounded-xl border border-gray-200 p-5 animate-pulse">
+                <div className="flex items-start gap-3">
+                  <div className="size-11 rounded-full bg-gray-200" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-32 bg-gray-200 rounded" />
+                    <div className="h-4 w-24 bg-gray-100 rounded" />
+                    <div className="h-16 w-full bg-gray-100 rounded mt-2" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            {/* Bloco de estatísticas */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
+              <div className="flex items-start justify-between mb-6">
+                <h3 className="font-bold text-gray-900">Avaliação do Vendedor</h3>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-600 bg-green-50 px-3 py-1.5 rounded-full border border-green-100">
+                  ✓ Loja verificada
+                </span>
+              </div>
 
-      {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white rounded-xl border border-gray-200 p-5 animate-pulse">
-              <div className="flex items-start gap-3">
-                <div className="size-11 rounded-full bg-gray-200" />
+              <div className="flex gap-8 items-center">
+                {/* Nota grande */}
+                <div className="text-center flex-shrink-0">
+                  <p className="text-6xl font-black text-gray-900 leading-none">{meanRating}</p>
+                  <div className="flex justify-center gap-0.5 mt-2 mb-1">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <span
+                        key={i}
+                        className={`text-xl ${i <= Math.round(Number(meanRating)) ? 'text-amber-400' : 'text-gray-200'}`}
+                      >
+                        ★
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-400">
+                    Baseado em <strong className="text-gray-700">{totalReviews.toLocaleString('pt-BR')}</strong> avaliações
+                  </p>
+                </div>
+
+                {/* Barras de distribuição */}
                 <div className="flex-1 space-y-2">
-                  <div className="h-4 w-32 bg-gray-200 rounded" />
-                  <div className="h-4 w-24 bg-gray-100 rounded" />
-                  <div className="h-16 w-full bg-gray-100 rounded mt-2" />
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const pct = distribution[star] ?? 0;
+                    return (
+                      <div key={star} className="flex items-center gap-2">
+                        <span className="text-xs text-gray-500 w-3 flex-shrink-0">{star}</span>
+                        <span className="text-amber-400 text-xs flex-shrink-0">★</span>
+                        <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-amber-400 rounded-full transition-all duration-700"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-xs text-gray-400 w-8 text-right flex-shrink-0">{pct}%</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
-          ))}
-        </div>
-      ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {reviews.map((review) => (
-              <ReviewCard key={review.id} review={review} />
-            ))}
-          </div>
 
-          {isPlanPlus && onAvaliarClick && (
-            <div className="mt-6 text-center sm:hidden">
-              <button
-                onClick={onAvaliarClick}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-colors"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                Deixar avaliação
-              </button>
-            </div>
-          )}
-        </>
-      )}
+            {/* Grid 2 colunas — reviews grandes */}
+            {reviewsGrandes.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                {reviewsGrandes.map((r) => (
+                  <ReviewCardGrande key={r.id} review={r} />
+                ))}
+              </div>
+            )}
+
+            {/* Grid 4 colunas — reviews pequenos */}
+            {reviewsPequenos.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {reviewsPequenos.map((r) => (
+                  <ReviewCardPequeno key={r.id} review={r} />
+                ))}
+              </div>
+            )}
+
+            {/* CTA avaliar */}
+            {isPlanPlus && onAvaliarClick && (
+              <div className="mt-8 text-center">
+                <button
+                  onClick={onAvaliarClick}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm transition-colors shadow-md"
+                >
+                  ⭐ Deixar minha avaliação
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

@@ -23,6 +23,13 @@ class Product extends Model
         'description',
         'images',
         'sizes',
+        'inventory_type',
+        'sku',
+        'barcode',
+        'category',
+        'attributes',
+        'made_to_order',
+        'production_days',
         'stock',
         'active',
     ];
@@ -32,9 +39,12 @@ class Product extends Model
         return [
             'images'  => 'array',
             'sizes'   => 'array',
+            'attributes' => 'array',
             'price'   => 'decimal:2',
             'stock'   => 'integer',
             'active'  => 'boolean',
+            'made_to_order' => 'boolean',
+            'production_days' => 'integer',
         ];
     }
 
@@ -46,6 +56,11 @@ class Product extends Model
     public function orderItems(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function variants(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ProductVariant::class)->orderBy('size')->orderBy('color');
     }
 
     public function events(): \Illuminate\Database\Eloquent\Relations\HasMany

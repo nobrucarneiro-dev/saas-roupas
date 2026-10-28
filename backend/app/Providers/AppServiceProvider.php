@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Contracts\PaymentProvider;
 use App\Services\MercadoPagoService;
 use App\Services\MockPaymentProvider;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -29,6 +30,17 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        ResetPassword::createUrlUsing(function ($notifiable, string $token): string {
+            $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
+
+            return sprintf(
+                '%s/resetar-senha?token=%s&email=%s',
+                $frontendUrl,
+                rawurlencode($token),
+                rawurlencode($notifiable->getEmailForPasswordReset()),
+            );
+        });
+
         // Horizon dashboard — only accessible in non-production environments
         Gate::define('viewHorizon', function ($user = null) {
             return ! app()->isProduction();

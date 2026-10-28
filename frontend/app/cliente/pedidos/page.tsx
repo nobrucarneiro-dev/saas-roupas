@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { clientePedidosService, ClientePedido } from '@/services/clientePedidos';
 import Link from 'next/link';
+import { isAxiosError } from 'axios';
 
 export default function ClientePedidosPage() {
   const [phone, setPhone] = useState('');
@@ -26,8 +27,9 @@ export default function ClientePedidosPage() {
       const response = await clientePedidosService.listar(phone);
       setPedidos(response.data);
       setSearched(true);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Erro ao buscar pedidos');
+    } catch (err: unknown) {
+      const message = isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined;
+      setError(message || 'Erro ao buscar pedidos');
       setPedidos([]);
     } finally {
       setLoading(false);

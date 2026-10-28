@@ -4,25 +4,29 @@ namespace App\Jobs;
 
 use App\Contracts\PaymentProvider;
 use App\Models\Order;
+use App\Models\FunnelEvent;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use App\Services\InventoryService;
 
 class ProcessMercadoPagoWebhookJob implements ShouldQueue
 {
     use Queueable;
 
-    public string $queue = 'payments';
     public int $tries = 5;
 
-    public function __construct(public readonly string $paymentId) {}
+    public function __construct(public readonly string $paymentId)
+    {
+        $this->onQueue('payments');
+    }
 
     public function backoff(): array
     {
         return [10, 30, 60, 120, 300];
     }
 
-    public function handle(PaymentProvider $paymentProvider): void
+    public function handle(PaymentProvider $paymentProvider, InventoryService $inventory): void
     {
         $paymentData = $paymentProvider->getPayment($this->paymentId);
         $mpStatus    = $paymentData['status'] ?? null;
@@ -52,12 +56,15 @@ class ProcessMercadoPagoWebhookJob implements ShouldQueue
 
         $newOrderStatus = match ($mpStatus) {
             'approved' => 'paid',
-            'rejected' => 'cancelled',
+            'rejected', 'cancelled' => 'cancelled',
             default    => null,
         };
 
         // Idempotência: não processar novamente se o pedido já está no status final
         if ($newOrderStatus !== null && $order->status === $newOrderStatus) {
+            if ($newOrderStatus === 'cancelled') {
+                $inventory->release($order);
+            }
             Log::info('[payments] Pedido já está no status alvo — ignorando', [
                 'payment_id' => $this->paymentId,
                 'order_id'   => $order->id,
@@ -67,7 +74,14 @@ class ProcessMercadoPagoWebhookJob implements ShouldQueue
         }
 
         if ($newOrderStatus !== null) {
-            $order->update(['status' => $newOrderStatus]);
+            $order->update([
+                'status' => $newOrderStatus,
+                'paid_at' => $newOrderStatus === 'paid' ? ($order->paid_at ?? now()) : $order->paid_at,
+            ]);
+        }
+
+        if ($newOrderStatus === 'cancelled') {
+            $inventory->release($order);
         }
 
         // Atualizar o registro de Payment com os dados vindos do Mercado Pago
@@ -101,6 +115,28 @@ class ProcessMercadoPagoWebhookJob implements ShouldQueue
         ]);
 
         if ($mpStatus === 'approved') {
+            // A indisponibilidade do analytics não pode bloquear a notificação do pedido.
+            try {
+                $createdEvent = FunnelEvent::query()
+                    ->where('order_id', $order->id)
+                    ->where('event', 'payment_created')
+                    ->first();
+
+                FunnelEvent::firstOrCreate(
+                    ['order_id' => $order->id, 'event' => 'payment_approved'],
+                    [
+                        'tenant_id' => $order->tenant_id,
+                        'source' => $createdEvent?->source,
+                        'visitor_id' => $createdEvent?->visitor_id,
+                    ]
+                );
+            } catch (\Throwable $trackingError) {
+                Log::warning('[analytics] Não foi possível registrar payment_approved', [
+                    'order_id' => $order->id,
+                    'error' => $trackingError->getMessage(),
+                ]);
+            }
+
             dispatch(new NotificarPagamento($order->id));
         }
     }

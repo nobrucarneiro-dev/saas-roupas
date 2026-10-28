@@ -19,6 +19,10 @@ class StorePedidoPublicoRequest extends FormRequest
             'items'                  => ['required', 'array', 'min:1'],
             'items.*.product_id'     => ['required', 'uuid'],
             'items.*.quantity'       => ['required', 'integer', 'min:1'],
+            'items.*.variant_id'     => ['nullable', 'uuid'],
+            'items.*.size'           => ['nullable', 'string', 'max:50'],
+            'items.*.color'          => ['nullable', 'string', 'max:80'],
+            'tracking_source'        => ['nullable', 'string', 'max:50', 'regex:/^[a-zA-Z0-9_.-]+$/'],
         ];
     }
 

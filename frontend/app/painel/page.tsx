@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import type { MetricasPainel, User } from '@/types';
 import { getMe } from '@/services/auth';
 import { getMetricasPainel } from '@/services/analytics';
@@ -17,6 +18,16 @@ function formatCurrency(value: number): string {
 function formatNumber(value: number): string {
   return new Intl.NumberFormat('pt-BR').format(value);
 }
+
+const funnelLabels = {
+  store_view: 'Visitas à loja',
+  product_view: 'Produtos vistos',
+  add_to_cart: 'Adições ao carrinho',
+  checkout_start: 'Checkouts iniciados',
+  payment_created: 'Pagamentos iniciados',
+  payment_approved: 'Pagamentos aprovados',
+  whatsapp_click: 'Cliques no WhatsApp',
+} as const;
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -290,12 +301,12 @@ export default function DashboardPage() {
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-lg font-bold text-gray-900">Seus produtos</h2>
-                  <a href="/painel/produtos" className="text-sm font-medium text-orange-600 hover:text-orange-700 flex items-center gap-1">
+                  <Link href="/painel/produtos" className="text-sm font-medium text-orange-600 hover:text-orange-700 flex items-center gap-1">
                     Ver todos
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                     </svg>
-                  </a>
+                  </Link>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   <MetricCard
@@ -321,12 +332,12 @@ export default function DashboardPage() {
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-lg font-bold text-gray-900">Pedidos recentes</h2>
-                  <a href="/painel/pedidos" className="text-sm font-medium text-orange-600 hover:text-orange-700 flex items-center gap-1">
+                  <Link href="/painel/pedidos" className="text-sm font-medium text-orange-600 hover:text-orange-700 flex items-center gap-1">
                     Ver todos
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                     </svg>
-                  </a>
+                  </Link>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   <MetricCard
@@ -384,6 +395,66 @@ export default function DashboardPage() {
                   />
                 </div>
               </div>
+
+              {/* Seção: funil validável do piloto */}
+              <div>
+                <div className="mb-4">
+                  <h2 className="text-lg font-bold text-gray-900">Funil dos últimos 30 dias</h2>
+                  <p className="text-sm text-gray-500">Eventos usados para validar o piloto e suas origens</p>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-3">
+                  {Object.entries(funnelLabels).map(([event, label]) => (
+                    <div key={event} className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+                      <p className="text-xs text-gray-500 min-h-8">{label}</p>
+                      <p className="mt-2 text-2xl font-bold text-gray-900">
+                        {formatNumber(metricas.funil_30_dias?.[event as keyof typeof funnelLabels] ?? 0)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {metricas.funil_por_origem_30_dias?.length > 0 && (
+                  <div className="mt-4 overflow-x-auto bg-white rounded-xl border border-gray-100 shadow-sm">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 text-gray-500">
+                        <tr>
+                          <th className="px-4 py-3 text-left font-medium">Origem</th>
+                          <th className="px-4 py-3 text-left font-medium">Evento</th>
+                          <th className="px-4 py-3 text-right font-medium">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {metricas.funil_por_origem_30_dias.map((item) => (
+                          <tr key={`${item.source}-${item.event}`}>
+                            <td className="px-4 py-3 font-medium text-gray-800">{item.source}</td>
+                            <td className="px-4 py-3 text-gray-600">{funnelLabels[item.event]}</td>
+                            <td className="px-4 py-3 text-right font-semibold text-gray-900">{formatNumber(item.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+                    <p className="text-sm font-semibold text-gray-900">Da visita ao carrinho</p>
+                    <p className="mt-2 text-3xl font-bold text-orange-600">{metricas.taxas_conversao_30_dias.visita_para_carrinho}%</p>
+                    <p className="mt-1 text-xs text-gray-500">De cada 100 visitas, quantas adicionaram um produto.</p>
+                  </div>
+                  <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+                    <p className="text-sm font-semibold text-gray-900">Do checkout ao pagamento</p>
+                    <p className="mt-2 text-3xl font-bold text-emerald-600">{metricas.taxas_conversao_30_dias.checkout_para_pagamento}%</p>
+                    <p className="mt-1 text-xs text-gray-500">De cada 100 checkouts, quantos viraram pagamento aprovado.</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  {[['Mais vistos', metricas.mais_vistos_30_dias], ['Mais vendidos', metricas.mais_vendidos_30_dias]].map(([title, rows]) => (
+                    <div key={title as string} className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+                      <h3 className="text-sm font-semibold text-gray-900">{title as string}</h3>
+                      <div className="mt-3 space-y-2">{(rows as MetricasPainel['mais_vistos_30_dias']).length === 0 ? <p className="text-xs text-gray-400">Ainda sem dados suficientes.</p> : (rows as MetricasPainel['mais_vistos_30_dias']).map((row, index) => <div key={row.product_id} className="flex items-center justify-between text-sm"><span className="truncate text-gray-600">{index + 1}. {row.product_name}</span><span className="font-bold text-gray-900">{row.total}</span></div>)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : null}
         </>
@@ -410,7 +481,7 @@ export default function DashboardPage() {
                 Coloque o link da loja na bio do seu perfil e nas stories para converter seguidores em clientes.
               </p>
             </div>
-            <a
+            <Link
               href="/painel/loja"
               className="mt-6 inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 transition-colors text-sm font-semibold text-white px-5 py-3 rounded-lg w-fit shadow-md"
             >
@@ -418,7 +489,7 @@ export default function DashboardPage() {
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-4">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
               </svg>
-            </a>
+            </Link>
           </div>
         </div>
       )}

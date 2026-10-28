@@ -86,6 +86,24 @@ function Field({ label, hint, children }: FieldProps) {
   );
 }
 
+function DeliveryToggle({ label, description, checked, disabled, onChange }: {
+  label: string;
+  description: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg bg-white p-3 ring-1 ring-gray-200">
+      <span>
+        <span className="block text-sm font-medium text-gray-800">{label}</span>
+        <span className="mt-0.5 block text-xs text-gray-500">{description}</span>
+      </span>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="size-5 accent-indigo-600" />
+    </label>
+  );
+}
+
 // ─── Badge de status da loja ──────────────────────────────────────────────────
 
 function StatusBadge({ active }: { active: boolean }) {
@@ -123,9 +141,16 @@ export default function LojaPage() {
 
   const [form, setForm] = useState<LojaForm>({
     name: '',
+    business_segment: 'fashion',
     whatsapp: '',
     instagram: '',
     shipping_origin_cep: '',
+    shipping_pickup_enabled: false,
+    shipping_pickup_address: '',
+    shipping_local_enabled: false,
+    shipping_local_fee: 0,
+    shipping_arrange_enabled: false,
+    shipping_national_enabled: true,
   });
 
   const [errors, setErrors] = useState<Partial<LojaForm>>({});
@@ -142,10 +167,17 @@ export default function LojaPage() {
       const [lojaData, meData] = await Promise.all([buscarLoja(), getMe()]);
       setLoja(lojaData);
       setForm({
-        name: lojaData.name,
-        whatsapp: lojaData.whatsapp,
-        instagram: lojaData.instagram,
-        shipping_origin_cep: lojaData.shipping_origin_cep || '',
+        name: lojaData.name ?? '',
+        business_segment: lojaData.business_segment ?? 'fashion',
+        whatsapp: lojaData.whatsapp ?? '',
+        instagram: lojaData.instagram ?? '',
+        shipping_origin_cep: lojaData.shipping_origin_cep ?? '',
+        shipping_pickup_enabled: lojaData.shipping_pickup_enabled ?? false,
+        shipping_pickup_address: lojaData.shipping_pickup_address ?? '',
+        shipping_local_enabled: lojaData.shipping_local_enabled ?? false,
+        shipping_local_fee: lojaData.shipping_local_fee ?? 0,
+        shipping_arrange_enabled: lojaData.shipping_arrange_enabled ?? false,
+        shipping_national_enabled: lojaData.shipping_national_enabled ?? true,
       });
       setIsOwner(meData.role === 'tenant_owner' || meData.role === 'super_admin');
     } catch {
@@ -182,9 +214,9 @@ export default function LojaPage() {
       next.instagram = 'Instagram inválido. Use apenas letras, números e pontos.';
     }
 
-    if (!form.shipping_origin_cep.trim()) {
+    if (form.shipping_national_enabled && !form.shipping_origin_cep.trim()) {
       next.shipping_origin_cep = 'CEP de origem é obrigatório para cálculo de frete.';
-    } else if (!/^\d{8}$/.test(form.shipping_origin_cep.replace(/\D/g, ''))) {
+    } else if (form.shipping_origin_cep && !/^\d{8}$/.test(form.shipping_origin_cep.replace(/\D/g, ''))) {
       next.shipping_origin_cep = 'CEP inválido. Use apenas 8 dígitos.';
     }
 
@@ -208,17 +240,31 @@ export default function LojaPage() {
 
       const atualizado = await atualizarLoja({
         name: form.name.trim(),
+        business_segment: form.business_segment,
         whatsapp: form.whatsapp.replace(/\D/g, ''),
         instagram,
         shipping_origin_cep: form.shipping_origin_cep.replace(/\D/g, ''),
+        shipping_pickup_enabled: form.shipping_pickup_enabled,
+        shipping_pickup_address: form.shipping_pickup_address.trim(),
+        shipping_local_enabled: form.shipping_local_enabled,
+        shipping_local_fee: form.shipping_local_fee,
+        shipping_arrange_enabled: form.shipping_arrange_enabled,
+        shipping_national_enabled: form.shipping_national_enabled,
       });
 
       setLoja(atualizado);
       setForm({
-        name: atualizado.name,
-        whatsapp: atualizado.whatsapp,
-        instagram: atualizado.instagram,
-        shipping_origin_cep: atualizado.shipping_origin_cep || '',
+        name: atualizado.name ?? '',
+        business_segment: atualizado.business_segment ?? 'fashion',
+        whatsapp: atualizado.whatsapp ?? '',
+        instagram: atualizado.instagram ?? '',
+        shipping_origin_cep: atualizado.shipping_origin_cep ?? '',
+        shipping_pickup_enabled: atualizado.shipping_pickup_enabled ?? false,
+        shipping_pickup_address: atualizado.shipping_pickup_address ?? '',
+        shipping_local_enabled: atualizado.shipping_local_enabled ?? false,
+        shipping_local_fee: atualizado.shipping_local_fee ?? 0,
+        shipping_arrange_enabled: atualizado.shipping_arrange_enabled ?? false,
+        shipping_national_enabled: atualizado.shipping_national_enabled ?? true,
       });
       setAlert({ type: 'success', message: 'Dados da loja atualizados com sucesso!' });
     } catch (err: unknown) {
@@ -232,7 +278,9 @@ export default function LojaPage() {
     }
   }
 
-  const publicUrl = loja ? `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://feirafy.com.br'}/${loja.slug}` : '';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL
+    || (typeof window !== 'undefined' ? window.location.origin : '');
+  const publicUrl = loja ? `${appUrl}/${loja.slug}` : '';
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -333,6 +381,23 @@ export default function LojaPage() {
                 </Field>
               </div>
 
+              <Field
+                label="Segmento principal"
+                hint="Adapta os campos dos produtos sem limitar o que você pode vender."
+              >
+                <select
+                  value={form.business_segment}
+                  disabled={!isOwner || saving}
+                  onChange={(event) => setForm((prev) => ({ ...prev, business_segment: event.target.value as LojaForm['business_segment'] }))}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-gray-50"
+                >
+                  <option value="fashion">Moda e vestuário</option>
+                  <option value="crafts">Artesanato e personalizados</option>
+                  <option value="auto_parts">Faróis e autopeças</option>
+                  <option value="beauty">Cosméticos e perfumes</option>
+                </select>
+              </Field>
+
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 {/* WhatsApp */}
                 <Field
@@ -402,6 +467,38 @@ export default function LojaPage() {
                     <p className="text-xs text-red-600 mt-1">{errors.shipping_origin_cep}</p>
                   )}
                 </Field>
+              </div>
+
+              <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-800">Modalidades de entrega</h3>
+                  <p className="mt-1 text-xs text-gray-500">Ative uma ou mais opções. Você pode começar sem configurar peso ou dimensões.</p>
+                </div>
+
+                <DeliveryToggle label="Retirada no local" description="O cliente retira diretamente com você." checked={form.shipping_pickup_enabled}
+                  disabled={!isOwner || saving} onChange={(checked) => setForm((prev) => ({ ...prev, shipping_pickup_enabled: checked }))} />
+                {form.shipping_pickup_enabled && (
+                  <input type="text" value={form.shipping_pickup_address} disabled={!isOwner || saving}
+                    onChange={(event) => setForm((prev) => ({ ...prev, shipping_pickup_address: event.target.value }))}
+                    placeholder="Endereço ou instrução para retirada"
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+                )}
+
+                <DeliveryToggle label="Entrega local" description="Use um preço fixo para entregas próximas." checked={form.shipping_local_enabled}
+                  disabled={!isOwner || saving} onChange={(checked) => setForm((prev) => ({ ...prev, shipping_local_enabled: checked }))} />
+                {form.shipping_local_enabled && (
+                  <div className="max-w-[180px]">
+                    <label className="mb-1 block text-xs font-medium text-gray-600">Valor da entrega (R$)</label>
+                    <input type="number" min="0" step="0.01" value={form.shipping_local_fee || ''} disabled={!isOwner || saving}
+                      onChange={(event) => setForm((prev) => ({ ...prev, shipping_local_fee: Math.max(0, parseFloat(event.target.value) || 0) }))}
+                      className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200" />
+                  </div>
+                )}
+
+                <DeliveryToggle label="Entrega a combinar" description="Combine prazo e valor pelo WhatsApp." checked={form.shipping_arrange_enabled}
+                  disabled={!isOwner || saving} onChange={(checked) => setForm((prev) => ({ ...prev, shipping_arrange_enabled: checked }))} />
+                <DeliveryToggle label="Frete nacional calculado" description="Calculado pelo CEP com a integração de frete." checked={form.shipping_national_enabled}
+                  disabled={!isOwner || saving} onChange={(checked) => setForm((prev) => ({ ...prev, shipping_national_enabled: checked }))} />
               </div>
 
               {/* Aviso para tenant_member */}

@@ -23,6 +23,10 @@ class Payment extends Model
         'payment_type',
         'approved_at',
         'status_detail',
+        'pix_qr_code',
+        'pix_qr_code_base64',
+        'pix_ticket_url',
+        'expires_at',
     ];
 
     protected function casts(): array
@@ -30,6 +34,7 @@ class Payment extends Model
         return [
             'amount' => 'decimal:2',
             'approved_at' => 'datetime',
+            'expires_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];

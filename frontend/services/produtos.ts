@@ -44,6 +44,19 @@ export async function toggleAtivoProduto(produto: Product): Promise<Product> {
   return atualizarProduto(produto.id, { active: !produto.active });
 }
 
+export async function duplicarProduto(id: string): Promise<Product> {
+  const response = await api.post<ApiResponse<Product>>(`/api/painel/produtos/${id}/duplicar`);
+  return response.data.data;
+}
+
+export async function reporEstoque(id: string, variantId?: string, amount = 1): Promise<Product> {
+  const response = await api.post<ApiResponse<Product>>(`/api/painel/produtos/${id}/repor-estoque`, {
+    amount,
+    variant_id: variantId,
+  });
+  return response.data.data;
+}
+
 export async function uploadImagem(file: File, imagensExistentes: string[] = []): Promise<string> {
   const formData = new FormData();
   formData.append('imagem', file);

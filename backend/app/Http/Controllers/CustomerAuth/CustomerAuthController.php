@@ -5,8 +5,10 @@ namespace App\Http\Controllers\CustomerAuth;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Tenant;
+use App\Notifications\CustomerResetPassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -46,7 +48,9 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
-        if (Customer::where('email', $request->email)->exists()) {
+        $email = strtolower(trim($request->email));
+
+        if (Customer::whereRaw('LOWER(email) = ?', [$email])->exists()) {
             return response()->json([
                 'message' => 'Este email já está cadastrado.',
                 'status'  => 422,
@@ -55,7 +59,7 @@ class CustomerAuthController extends Controller
 
         $customer = Customer::create([
             'name'     => $request->name,
-            'email'    => $request->email,
+            'email'    => $email,
             'password' => Hash::make($request->password),
             'phone'    => $request->phone,
             'cpf'      => $request->cpf,
@@ -201,6 +205,8 @@ class CustomerAuthController extends Controller
      */
     public function esqueciSenha(Request $request, string $slug): JsonResponse
     {
+        Tenant::where('slug', $slug)->where('active', true)->firstOrFail();
+
         $validator = Validator::make($request->all(), [
             'email' => 'required|email',
         ]);
@@ -213,9 +219,13 @@ class CustomerAuthController extends Controller
             ], 422);
         }
 
-        Password::broker('customers')->sendResetLink([
-            'email' => strtolower(trim($request->email)),
-        ]);
+        $email = strtolower(trim($request->email));
+        $customer = Customer::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if ($customer) {
+            $token = Password::broker('customers')->createToken($customer);
+            $customer->notify(new CustomerResetPassword($token, $slug));
+        }
 
         Log::info('[CustomerAuth] Reset de senha solicitado', ['ip' => $request->ip()]);
 
@@ -231,6 +241,8 @@ class CustomerAuthController extends Controller
      */
     public function resetarSenha(Request $request, string $slug): JsonResponse
     {
+        Tenant::where('slug', $slug)->where('active', true)->firstOrFail();
+
         $validator = Validator::make($request->all(), [
             'email'    => 'required|email',
             'token'    => 'required|string',
@@ -246,10 +258,14 @@ class CustomerAuthController extends Controller
         }
 
         $status = Password::broker('customers')->reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
+            array_merge(
+                $request->only('password', 'password_confirmation', 'token'),
+                ['email' => strtolower(trim($request->email))],
+            ),
             function (Customer $customer, string $password) {
                 $customer->forceFill(['password' => Hash::make($password)])->save();
                 $customer->tokens()->delete();
+                DB::table('sessions')->where('user_id', $customer->id)->delete();
             }
         );
 

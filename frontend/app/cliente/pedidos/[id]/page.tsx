@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { clientePedidosService, ClientePedido } from '@/services/clientePedidos';
 import Link from 'next/link';
+import { isAxiosError } from 'axios';
 
 export default function ClientePedidoDetalhePage() {
   const params = useParams();
@@ -29,8 +30,9 @@ export default function ClientePedidoDetalhePage() {
     try {
       const response = await clientePedidosService.detalhe(id, phone);
       setPedido(response.data);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Erro ao carregar pedido');
+    } catch (err: unknown) {
+      const message = isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined;
+      setError(message || 'Erro ao carregar pedido');
     } finally {
       setLoading(false);
     }

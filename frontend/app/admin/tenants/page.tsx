@@ -259,7 +259,7 @@ function EstadoVazio() {
       </div>
       <h3 className="text-base font-semibold text-gray-200">Nenhum tenant cadastrado</h3>
       <p className="mt-1 text-sm text-gray-500 max-w-xs">
-        Crie o primeiro tenant da plataforma clicando em "Novo Tenant".
+        Crie o primeiro tenant da plataforma clicando em &quot;Novo Tenant&quot;.
       </p>
     </div>
   );

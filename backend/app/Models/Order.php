@@ -13,7 +13,7 @@ class Order extends Model
 
     protected $keyType = 'string';
     public $incrementing = false;
-    public $timestamps = false;
+    public $timestamps = true;
 
     protected $fillable = [
         'tenant_id',
@@ -38,6 +38,12 @@ class Order extends Model
         'shipping_bairro',
         'shipping_cidade',
         'shipping_estado',
+        'inventory_released_at',
+        'source',
+        'sales_channel',
+        'payment_method',
+        'discount',
+        'paid_at',
     ];
 
     protected function casts(): array
@@ -46,6 +52,9 @@ class Order extends Model
             'total'          => 'decimal:2',
             'shipping_cost'  => 'decimal:2',
             'created_at'     => 'datetime',
+            'inventory_released_at' => 'datetime',
+            'discount'       => 'decimal:2',
+            'paid_at'        => 'datetime',
         ];
     }
 
@@ -62,5 +71,10 @@ class Order extends Model
     public function payments(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function statusHistory(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class)->orderBy('created_at');
     }
 }

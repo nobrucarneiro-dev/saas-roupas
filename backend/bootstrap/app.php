@@ -12,15 +12,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: env('TRUSTED_PROXIES', '127.0.0.1'), headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR |
+        $trustedProxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1'))
+        )));
+
+        $middleware->trustProxies(at: $trustedProxies, headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR |
             \Illuminate\Http\Request::HEADER_X_FORWARDED_HOST |
             \Illuminate\Http\Request::HEADER_X_FORWARDED_PORT |
             \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO |
             \Illuminate\Http\Request::HEADER_X_FORWARDED_PREFIX);
 
         $middleware->statefulApi();
-
-        $middleware->remove(\Illuminate\Http\Middleware\HandleCors::class);
 
         $middleware->alias([
             'role'        => \App\Http\Middleware\CheckRole::class,
@@ -45,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api/auth/resetar-senha',
             'api/auth/aceitar-convite',
             'api/*/eventos',
+            'api/*/funil-eventos',
             'api/*/pedidos',
             'api/*/auth/registro',
             'api/*/auth/login',

@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { criarProduto, uploadImagem } from '@/services/produtos';
-import type { ProdutoForm } from '@/types';
+import { buscarLoja } from '@/services/loja';
+import type { BusinessSegment, ProdutoForm } from '@/types';
+import InventoryEditor from '@/components/painel/InventoryEditor';
+import ProductProfileFields from '@/components/painel/ProductProfileFields';
 // Nota: O botão "Gerar com IA" não é exibido na criação de produto
 // porque ele requer product_id (disponível apenas após salvar o produto)
 // O botão está disponível na página de edição (/painel/produtos/[id])
@@ -58,6 +61,7 @@ interface FormErrors {
   price?: string;
   description?: string;
   stock?: string;
+  variants?: string;
   images?: string;
   global?: string;
 }
@@ -196,14 +200,20 @@ function ImageUrlInput({ onAdd }: { onAdd: (url: string) => void }) {
 
 // ─── Página principal ─────────────────────────────────────────────────────────
 
-const TAMANHOS_PREDEFINIDOS = ['PP', 'P', 'M', 'G', 'GG', 'XGG', 'Único'];
-
 const INITIAL_FORM: ProdutoForm = {
   name: '',
   price: 0,
   description: '',
   images: [],
   sizes: [],
+  inventory_type: 'simple',
+  sku: '',
+  barcode: '',
+  category: '',
+  attributes: {},
+  made_to_order: false,
+  production_days: null,
+  variants: [],
   stock: 0,
   active: true,
 };
@@ -211,11 +221,19 @@ const INITIAL_FORM: ProdutoForm = {
 export default function NovoProdutoPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState<ProdutoForm>(INITIAL_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
+  const [onboarding, setOnboarding] = useState(false);
+  const [businessSegment, setBusinessSegment] = useState<BusinessSegment>('fashion');
+
+  useEffect(() => {
+    setOnboarding(new URLSearchParams(window.location.search).get('onboarding') === '1');
+    buscarLoja().then((loja) => setBusinessSegment(loja.business_segment ?? 'fashion')).catch(() => undefined);
+  }, []);
 
   const totalImages = form.images.length + pendingUploads.length;
 
@@ -310,6 +328,15 @@ export default function NovoProdutoPage() {
       newErrors.stock = 'O estoque não pode ser negativo.';
     }
 
+    if (form.inventory_type === 'variants') {
+      const keys = form.variants.map((variant) => `${variant.size?.trim().toLowerCase() ?? ''}|${variant.color?.trim().toLowerCase() ?? ''}`);
+      if (form.variants.length === 0 || keys.some((key) => key === '|')) {
+        newErrors.variants = 'Informe tamanho, cor ou ambos em cada variação.';
+      } else if (new Set(keys).size !== keys.length) {
+        newErrors.variants = 'Não repita a mesma combinação de tamanho e cor.';
+      }
+    }
+
     if (pendingUploads.some((p) => p.status === 'uploading')) {
       newErrors.images = 'Aguarde o término dos uploads antes de salvar.';
     }
@@ -329,7 +356,7 @@ export default function NovoProdutoPage() {
 
     try {
       await criarProduto(form);
-      router.push('/painel/produtos?criado=1');
+      router.push(`/painel/produtos?criado=1${onboarding ? '&onboarding=1' : ''}`);
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: {
@@ -375,6 +402,13 @@ export default function NovoProdutoPage() {
           <p className="mt-0.5 text-sm text-gray-500">Preencha os dados para adicionar ao catálogo</p>
         </div>
       </div>
+
+      {onboarding && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">Última etapa</p>
+          <p className="mt-1 text-sm text-emerald-900">Cadastre seu primeiro produto. Depois você receberá o link pronto para compartilhar.</p>
+        </div>
+      )}
 
       {/* Erro global */}
       {errors.global && (
@@ -426,52 +460,15 @@ export default function NovoProdutoPage() {
           </div>
         </section>
 
-        {/* Card: Tamanhos */}
-        <section className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Tamanhos</h2>
-            <p className="mt-1 text-xs text-gray-500">Selecione os tamanhos disponíveis para este produto.</p>
-          </div>
+        <ProductProfileFields segment={businessSegment} value={form} onChange={handleChange} />
 
-          <div className="flex flex-wrap gap-2">
-            {TAMANHOS_PREDEFINIDOS.map((size) => {
-              const selected = form.sizes.includes(size);
-              return (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => {
-                    handleChange(
-                      'sizes',
-                      selected
-                        ? form.sizes.filter((s) => s !== size)
-                        : [...form.sizes, size],
-                    );
-                  }}
-                  className={`px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors ${
-                    selected
-                      ? 'bg-indigo-600 border-indigo-600 text-white'
-                      : 'bg-white border-gray-300 text-gray-700 hover:border-indigo-400 hover:text-indigo-600'
-                  }`}
-                >
-                  {size}
-                </button>
-              );
-            })}
-          </div>
-
-          {form.sizes.length > 0 && (
-            <p className="text-xs text-gray-500">
-              Selecionados: <span className="font-medium text-gray-700">{form.sizes.join(', ')}</span>
-            </p>
-          )}
-        </section>
+        <InventoryEditor value={form} error={errors.variants ?? errors.stock} onChange={handleChange} />
 
         {/* Card: Preço e estoque */}
         <section className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
-          <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Preço e estoque</h2>
+          <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Preço</h2>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="max-w-[240px]">
             {/* Preço */}
             <div className="space-y-1.5">
               <label htmlFor="price" className="block text-sm font-medium text-gray-700">
@@ -495,25 +492,6 @@ export default function NovoProdutoPage() {
               {errors.price && <p className="text-xs text-red-600">{errors.price}</p>}
             </div>
 
-            {/* Estoque */}
-            <div className="space-y-1.5">
-              <label htmlFor="stock" className="block text-sm font-medium text-gray-700">
-                Estoque (un.)
-              </label>
-              <input
-                id="stock"
-                type="number"
-                min="0"
-                step="1"
-                value={form.stock === 0 ? '' : form.stock}
-                onChange={(e) => handleChange('stock', parseInt(e.target.value) || 0)}
-                placeholder="0"
-                className={`w-full px-3 py-2.5 text-sm border rounded-lg text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors ${
-                  errors.stock ? 'border-red-400 bg-red-50' : 'border-gray-300'
-                }`}
-              />
-              {errors.stock && <p className="text-xs text-red-600">{errors.stock}</p>}
-            </div>
           </div>
         </section>
 
@@ -544,6 +522,10 @@ export default function NovoProdutoPage() {
               <IconUpload />
               Enviar do computador
             </button>
+            <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={totalImages >= 5}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition-colors hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-40">
+              Tirar foto
+            </button>
 
             <input
               ref={fileInputRef}
@@ -553,6 +535,7 @@ export default function NovoProdutoPage() {
               className="sr-only"
               onChange={handleFileChange}
             />
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={handleFileChange} />
           </div>
 
           {/* Campo de URL */}

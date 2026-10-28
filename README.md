@@ -1,295 +1,98 @@
-# 🚀 Feirafy - Plataforma Multi-tenant para Lojistas
+# Feirafy
 
-[![Laravel](https://img.shields.io/badge/Laravel-11-FF2D20?logo=laravel)](https://laravel.com)
-[![Next.js](https://img.shields.io/badge/Next.js-14-000000?logo=next.js)](https://nextjs.org)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql)](https://postgresql.org)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker)](https://docker.com)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+Plataforma SaaS multi-tenant para pequenos negócios de produtos físicos, com perfis para moda, artesanato, autopeças e cosméticos/perfumes, catálogo público, venda no balcão, pedidos, equipe, checkout Mercado Pago e frete.
 
-A Feira da Madrugada agora online! Plataforma SaaS multi-tenant completa para lojistas gerenciarem seus produtos, pedidos e vendas online com checkout via Mercado Pago e geração de conteúdo com IA.
+## Estado atual
 
----
+O MVP inclui os quatro perfis de negócio, metadados especializados de produto, estoque por variação, Pix, quatro modalidades de entrega, links rastreáveis, funil, CRM, histórico e venda presencial com estoque compartilhado. Em 29/09/2026, a suíte backend passou com **68 testes e 276 asserções**, e o TypeScript passou sem erros. O build/smoke completo mais recente continua sendo o de 28/09/2026.
 
-## 📋 Índice
+Isso ainda não significa prontidão para produção. As validações externas e pendências estão registradas em [PLANO_ACAO.md](PLANO_ACAO.md) e [AUDITORIA_PRODUCAO.md](AUDITORIA_PRODUCAO.md).
 
-- [Sobre](#sobre)
-- [Funcionalidades](#funcionalidades)
-- [Tecnologias](#tecnologias)
-- [Requisitos](#requisitos)
-- [Instalação](#instalação)
-- [Deploy](#deploy)
-- [Documentação](#documentação)
-- [Testes](#testes)
-- [Contribuindo](#contribuindo)
-- [Licença](#licença)
+## Stack
 
----
+- Laravel 12, PHP 8.3 e Sanctum
+- Next.js 16, React 19, TypeScript e Tailwind CSS 4
+- PostgreSQL 16 e Redis 7
+- Nginx e Docker Compose (também compatível com Podman via CLI Docker)
+- Mercado Pago, Melhor Envio, Cloudflare R2 e OpenAI como integrações opcionais
 
-## 🎯 Sobre
+## Execução local com Docker
 
-O **Feirafy** é uma plataforma completa que permite lojistas criarem suas lojas online de forma rápida e profissional, com recursos avançados de checkout integrado ao Mercado Pago e geração automática de conteúdo de marketing usando IA.
-
-**A Feira da Madrugada agora online** - Trazendo modernidade e tecnologia para o comércio tradicional.
-
-### Principais Diferenciais
-
-- 🏢 **Multi-tenant:** Isolamento completo entre lojistas
-- 💳 **Checkout Integrado:** Mercado Pago (Plano Plus)
-- 🤖 **IA para Marketing:** OpenAI para gerar posts e anúncios
-- 📱 **WhatsApp Direct:** Link direto para vendas via WhatsApp (Plano Basic)
-- 🎨 **Visual Moderno:** Interface profissional e responsiva
-- ☁️ **Cloudflare R2:** Storage otimizado para imagens
-
----
-
-## ✨ Funcionalidades
-
-### Plano Basic (Gratuito)
-- ✅ Catálogo de até 50 produtos
-- ✅ Pedidos ilimitados
-- ✅ Loja pública com slug personalizado
-- ✅ Link direto WhatsApp por produto
-- ✅ Dashboard com métricas básicas
-- ✅ Gerenciamento de equipe
-
-### Plano Plus (R$ 49,90/mês)
-- ✅ **Tudo do Basic +**
-- ✅ Produtos ilimitados
-- ✅ Checkout integrado Mercado Pago
-- ✅ Geração de conteúdo com IA (100/mês)
-  - Posts para Instagram
-  - Stories
-  - Anúncios Meta Ads
-- ✅ 4 tons de voz (divertido, profissional, urgente, informativo)
-- ✅ Domínio customizado (futuro)
-
----
-
-## 🛠️ Tecnologias
-
-### Backend
-- **Laravel 11** (PHP 8.3)
-- **PostgreSQL 16**
-- **Redis 7** (Cache e Filas)
-- **Laravel Sanctum** (Autenticação SPA)
-- **Mercado Pago SDK**
-- **OpenAI API**
-
-### Frontend
-- **Next.js 14** (App Router)
-- **TypeScript**
-- **Tailwind CSS**
-- **React Hook Form**
-
-### Infraestrutura
-- **Docker & Docker Compose**
-- **Nginx** (Reverse Proxy)
-- **Cloudflare R2** (Storage)
-- **Let's Encrypt** (SSL)
-
----
-
-## 📦 Requisitos
-
-### Desenvolvimento
-- Docker 24+ e Docker Compose 2+
-- Node.js 20+ (para desenvolvimento local do frontend)
-- Git
-
-### Produção
-- VPS/Cloud com mínimo 4GB RAM e 2 vCPUs
-- Ubuntu 22.04 LTS ou Debian 12
-- Domínio configurado
-
----
-
-## 🚀 Instalação
-
-### Desenvolvimento Local
+Pré-requisitos: Docker/Compose ou Podman com compatibilidade para os comandos `docker` e `docker compose`.
 
 ```bash
-# 1. Clonar repositório
-git clone https://github.com/seu-usuario/feirafy.git
-cd feirafy
-
-# 2. Copiar variáveis de ambiente
 cp .env.example .env
-
-# 3. Subir containers
-docker-compose -f docker-compose.dev.yml up -d
-
-# 4. Instalar dependências do Laravel
-docker exec saas-roupas-laravel-1 composer install
-
-# 5. Gerar chave da aplicação
-docker exec saas-roupas-laravel-1 php artisan key:generate
-
-# 6. Rodar migrations
-docker exec saas-roupas-laravel-1 php artisan migrate
-
-# 7. Criar super admin
-docker exec saas-roupas-laravel-1 php artisan db:seed --class=SuperAdminSeeder
-
-# 8. Acessar
-# Backend: http://localhost:8000
-# Frontend: http://localhost:3000
+docker compose -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.dev.yml exec -T --user www-data laravel php artisan migrate --seed
 ```
 
-**Credenciais padrão:**
-- Email: `admin@example.com`
-- Senha: `password`
+Acessos:
 
----
+- Frontend: http://localhost:3000
+- API/Nginx: http://localhost:8000
+- PostgreSQL: `localhost:5432`
+- PHP-FPM: `localhost:9000`
 
-## 🌐 Deploy para Produção
-
-Consulte o **[GUIA_DEPLOY_PRODUCAO.md](GUIA_DEPLOY_PRODUCAO.md)** para instruções completas.
-
-### Resumo Rápido
+As imagens de desenvolvimento recebem uma cópia do código durante o build. Depois de uma alteração, execute novamente:
 
 ```bash
-# 1. Configurar servidor (Ubuntu 22.04)
-apt update && apt upgrade -y
-curl -fsSL https://get.docker.com | sh
-
-# 2. Clonar e configurar
-git clone https://github.com/seu-usuario/feirafy.git
-cd feirafy
-cp .env.production.example .env.production
-nano .env.production  # Editar variáveis
-
-# 3. Deploy inicial
-chmod +x scripts/*.sh
-./scripts/deploy-initial.sh
-
-# 4. Configurar SSL
-./scripts/setup-ssl.sh
-
-# 5. Verificar
-curl https://api.seudominio.com/health
+docker compose -f docker-compose.dev.yml up -d --build laravel laravel-queue nextjs nginx
+docker compose -f docker-compose.dev.yml restart nginx
 ```
 
-**Checklist completo:** [CHECKLIST_DEPLOY.md](CHECKLIST_DEPLOY.md)
+O reinício do Nginx faz o proxy resolver novamente o endereço do PHP-FPM quando o contêiner Laravel é recriado.
 
----
+## Acessos de teste
 
-## 📚 Documentação
+A relação completa e centralizada de URLs, contas locais e contas da prévia está em [ACESSOS_TESTE.md](ACESSOS_TESTE.md). Resumo local:
 
-| Documento | Descrição |
-|-----------|-----------|
-| [CONTEXT.md](CONTEXT.md) | Arquitetura completa do sistema |
-| [CONTEXT-MINI.md](CONTEXT-MINI.md) | Resumo rápido para consultas |
-| [PLANO_ACAO.md](PLANO_ACAO.md) | Roadmap de desenvolvimento |
-| [GUIA_DEPLOY_PRODUCAO.md](GUIA_DEPLOY_PRODUCAO.md) | Guia completo de deploy |
-| [CHECKLIST_DEPLOY.md](CHECKLIST_DEPLOY.md) | Checklist pré-lançamento |
-| [RESUMO_FASE_4.md](RESUMO_FASE_4.md) | Testes implementados |
+Todos são recriados de forma idempotente por `php artisan migrate --seed` ou pelo seeder `DevelopmentTenantSeeder`.
 
----
+| Perfil | E-mail | Senha | Contexto |
+|---|---|---|---|
+| Super admin | `admin@feirafy.com.br` | `Admin@Senha123` | Administração da plataforma |
+| Dono Basic | `dono@lojadopai.com` | `password` | Loja `lojadopai` |
+| Colaborador Basic | `funcionario@lojadopai.com` | `password` | Loja `lojadopai` |
+| Dono Plus | `dono@minhaloja.com` | `password` | Loja `minhaloja` |
+| Colaborador Plus | `funcionario@minhaloja.com` | `password` | Loja `minhaloja` |
+| Dono Artesanato | `dono@artesanato.local` | `password` | Loja `artesanato-demo` |
+| Colaborador Artesanato | `equipe@artesanato.local` | `password` | Loja `artesanato-demo` |
+| Dono Autopeças | `dono@autopecas.local` | `password` | Loja `autopecas-demo` |
+| Colaborador Autopeças | `equipe@autopecas.local` | `password` | Loja `autopecas-demo` |
+| Dono Cosméticos | `dono@cosmeticos.local` | `password` | Loja `cosmeticos-demo` |
+| Colaborador Cosméticos | `equipe@cosmeticos.local` | `password` | Loja `cosmeticos-demo` |
+| Cliente | `cliente@teste.com` | `password` | Área do cliente/checkout |
+| Cliente | `maria@teste.com` | `password` | Área do cliente/checkout |
 
-## 🧪 Testes
+Lojas públicas: http://localhost:3000/lojadopai, http://localhost:3000/minhaloja, http://localhost:3000/artesanato-demo, http://localhost:3000/autopecas-demo e http://localhost:3000/cosmeticos-demo. A venda no balcão fica em http://localhost:3000/painel/pdv.
 
-### Rodar Testes
+As credenciais acima existem somente para desenvolvimento. Os seeders recusam execução fora dos ambientes `local` e `testing`.
+
+## Verificações
 
 ```bash
-# Todos os testes
-docker exec saas-roupas-laravel-1 php artisan test
-
-# Apenas feature tests
-docker exec saas-roupas-laravel-1 php artisan test --testsuite=Feature
-
-# Teste específico
-docker exec saas-roupas-laravel-1 php artisan test --filter CheckoutTest
-
-# Ou use o script
+# Backend isolado em SQLite/memória, sem tocar no banco local
 ./backend/run-tests.sh
+
+# Frontend
+docker compose -f docker-compose.dev.yml exec -T nextjs node node_modules/eslint/bin/eslint.js .
+docker compose -f docker-compose.dev.yml exec -T nextjs node node_modules/next/dist/bin/next build
 ```
 
-### Cobertura
+## Documentação
 
-- ✅ 27 testes feature
-- ✅ 98 assertions
-- ✅ Cobertura: Checkout, Webhooks, Assinatura, IA
+- [CONTEXT.md](CONTEXT.md): arquitetura e regras de domínio
+- [ACESSOS_TESTE.md](ACESSOS_TESTE.md): contas fictícias e URLs para testes locais e na prévia
+- [PLANO_ACAO.md](PLANO_ACAO.md): resultado da revisão e próximos passos
+- [PLANO_VALIDACAO_PRODUTO.md](PLANO_VALIDACAO_PRODUTO.md): backlog de produto, experimentos e critérios de validação
+- [PILOTO_FEIRAFY.md](PILOTO_FEIRAFY.md): roteiro e fichas para executar o piloto acompanhado
+- [AUDITORIA_PRODUCAO.md](AUDITORIA_PRODUCAO.md): auditoria de segurança original e atualização
+- [IMPLEMENTACAO_FRETE.md](IMPLEMENTACAO_FRETE.md): integração de frete
+- [backend/INSTALACAO_MP.md](backend/INSTALACAO_MP.md): configuração do Mercado Pago
+- [CORREÇÕES_AMBIENTE.md](CORRE%C3%87%C3%95ES_AMBIENTE.md): histórico de correções do ambiente
 
----
+## Produção
 
-## 🔧 Scripts Úteis
+Não reutilize os arquivos `.env` locais. Preencha segredos por meio seguro, deixe `APP_DEBUG=false`, use HTTPS e valide os itens P0 do plano de ação antes do deploy. O compose de produção não monta um `.env` do host dentro do contêiner; as variáveis devem ser injetadas no processo de implantação.
 
-```bash
-# Deploy inicial
-./scripts/deploy-initial.sh
-
-# Atualização
-./scripts/deploy-update.sh
-
-# Backup
-./scripts/backup.sh
-
-# Restore
-./scripts/restore.sh
-
-# SSL
-./scripts/setup-ssl.sh
-
-# Testes
-./backend/run-tests.sh
-```
-
----
-
-## 📊 Status do Projeto
-
-| Fase | Status | Completude |
-|------|--------|------------|
-| FASE 1 — Correções urgentes | ✅ | 100% |
-| FASE 2 — Checkout completo | ✅ | 100% |
-| FASE 3 — Assinatura lojista | ✅ | 100% |
-| FASE 4 — Testes | ✅ | 100% |
-| FASE 5 — Diferenciais | ⏭️ | 0% |
-
-**Sistema pronto para produção! 🎉**
-
----
-
-## 🤝 Contribuindo
-
-Contribuições são bem-vindas! Por favor:
-
-1. Fork o projeto
-2. Crie uma branch: `git checkout -b feature/nova-funcionalidade`
-3. Commit suas mudanças: `git commit -m 'Adiciona nova funcionalidade'`
-4. Push para a branch: `git push origin feature/nova-funcionalidade`
-5. Abra um Pull Request
-
----
-
-## 📄 Licença
-
-Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
-
----
-
-## 👥 Autores
-
-- **Seu Nome** - *Desenvolvimento inicial*
-
----
-
-## 📞 Suporte
-
-- 📧 Email: suporte@seudominio.com
-- 💬 WhatsApp: (11) 99999-9999
-- 🌐 Site: https://seudominio.com
-
----
-
-## ⭐ Agradecimentos
-
-- Laravel Community
-- Next.js Team
-- Mercado Pago
-- OpenAI
-- Cloudflare
-
----
-
-**Made with ❤️ for sellers everywhere - A Feira da Madrugada agora online**
+Para implantação no Coolify, siga [DEPLOY_COOLIFY.md](DEPLOY_COOLIFY.md).

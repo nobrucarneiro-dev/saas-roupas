@@ -2,7 +2,6 @@ import api from './api';
 import type { ApiResponse, User, Invitation, ConvidarMembroForm } from '@/types';
 
 export interface EquipeResponse {
-  data: any;
   membros: User[];
   convites_pendentes: Invitation[];
 }

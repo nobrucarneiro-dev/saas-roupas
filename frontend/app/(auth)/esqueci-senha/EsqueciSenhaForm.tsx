@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
+import Link from 'next/link';
 import { esqueciSenha } from '@/services/auth';
 import { isAxiosError } from 'axios';
 
@@ -53,7 +54,7 @@ export default function EsqueciSenhaForm() {
     return (
       <div className="space-y-6">
         <div className="text-center space-y-1">
-          <h1 className="text-2xl font-bold text-gray-900">Verifique seu e-mail</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Verifique seu e-mail</h1>
           <p className="text-sm text-gray-500">
             Se houver uma conta com esse endereço, enviaremos um link para redefinir sua senha
           </p>
@@ -84,9 +85,9 @@ export default function EsqueciSenhaForm() {
         </p>
 
         <p className="text-center text-sm text-gray-500">
-          <a href="/login" className="text-indigo-600 hover:text-indigo-700 hover:underline">
+          <Link href="/login" className="text-indigo-600 hover:text-indigo-700 hover:underline">
             Voltar ao login
-          </a>
+          </Link>
         </p>
       </div>
     );
@@ -95,7 +96,7 @@ export default function EsqueciSenhaForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <div className="text-center space-y-1">
-        <h1 className="text-2xl font-bold text-gray-900">Recuperar senha</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Recuperar senha</h1>
         <p className="text-sm text-gray-500">
           Informe seu e-mail e enviaremos um link para redefinir sua senha
         </p>
@@ -122,8 +123,8 @@ export default function EsqueciSenhaForm() {
             placeholder="seu@email.com"
             disabled={loading}
             className={[
-              'w-full px-3 py-2 border rounded-lg text-sm transition-colors',
-              'focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500',
+              'w-full px-4 py-3 border rounded-lg text-sm transition-colors',
+              'focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500',
               fieldErrors.email
                 ? 'border-red-400 bg-red-50 text-gray-900'
                 : 'border-gray-300 bg-white text-gray-900',
@@ -153,9 +154,9 @@ export default function EsqueciSenhaForm() {
 
       <p className="text-center text-sm text-gray-500">
         Lembrou a senha?{' '}
-        <a href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
+        <Link href="/login" className="text-orange-600 hover:text-orange-700 hover:underline">
           Voltar ao login
-        </a>
+        </Link>
       </p>
     </form>
   );

@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ClienteController;
+use App\Http\Controllers\FunnelEventController;
 use App\Http\Controllers\LojaPublicaController;
 use App\Http\Controllers\Painel\AIConteudoController;
 use App\Http\Controllers\Painel\AnalyticsController;
@@ -16,6 +17,9 @@ use App\Http\Controllers\Painel\LojaController;
 use App\Http\Controllers\Painel\PainelCheckoutController;
 use App\Http\Controllers\Painel\PedidoController;
 use App\Http\Controllers\Painel\ProdutoController;
+use App\Http\Controllers\Painel\PosController;
+use App\Http\Controllers\Painel\TrackedLinkController as PainelTrackedLinkController;
+use App\Http\Controllers\Painel\ClienteController as PainelClienteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok']));
@@ -90,11 +94,18 @@ Route::prefix('painel')->name('painel.')->middleware(['auth:sanctum', 'role:tena
     Route::post('/produtos', [ProdutoController::class, 'store'])->name('produtos.store');
     Route::get('/produtos/{id}', [ProdutoController::class, 'show'])->name('produtos.show');
     Route::put('/produtos/{id}', [ProdutoController::class, 'update'])->name('produtos.update');
+    Route::post('/produtos/{id}/duplicar', [ProdutoController::class, 'duplicate'])->name('produtos.duplicate');
+    Route::post('/produtos/{id}/repor-estoque', [ProdutoController::class, 'restock'])->name('produtos.restock');
     Route::delete('/produtos/{id}', [ProdutoController::class, 'destroy'])->name('produtos.destroy');
 
     Route::post('/imagens', [ImagemController::class, 'store'])->name('imagens.store');
+    Route::post('/links-rastreaveis', [PainelTrackedLinkController::class, 'store'])->name('links.store');
+
+    Route::get('/pdv/produtos', [PosController::class, 'products'])->name('pdv.products');
+    Route::post('/pdv/vendas', [PosController::class, 'store'])->name('pdv.sales.store');
 
     Route::get('/pedidos', [PedidoController::class, 'index'])->name('pedidos.index');
+    Route::get('/clientes', [PainelClienteController::class, 'index'])->name('clientes.index');
     Route::get('/pedidos/{id}', [PedidoController::class, 'show'])->name('pedidos.show');
     Route::put('/pedidos/{id}/status', [PedidoController::class, 'updateStatus'])->name('pedidos.update-status');
     Route::post('/pedidos/{id}/checkout', [PainelCheckoutController::class, 'store'])->name('pedidos.checkout');
@@ -125,11 +136,11 @@ Route::prefix('painel')->name('painel.')->middleware(['auth:sanctum', 'role:tena
 |--------------------------------------------------------------------------
 */
 Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'role:super_admin'])->group(function () {
-    Route::get('/tenants', [AdminController::class, 'index'])->name('tenants.index');
-    Route::post('/tenants', [AdminController::class, 'store'])->name('tenants.store');
+    Route::get('/tenants', [AdminTenantController::class, 'index'])->name('tenants.index');
+    Route::post('/tenants', [AdminTenantController::class, 'store'])->name('tenants.store');
     Route::get('/tenants/{tenant}', [AdminTenantController::class, 'show'])->name('tenants.show');
-    Route::put('/tenants/{id}', [AdminController::class, 'update'])->name('tenants.update');
-    Route::put('/tenants/{id}/status', [AdminController::class, 'toggleStatus'])->name('tenants.update-status');
+    Route::put('/tenants/{tenant}', [AdminTenantController::class, 'update'])->name('tenants.update');
+    Route::put('/tenants/{tenant}/status', [AdminTenantController::class, 'updateStatus'])->name('tenants.update-status');
     Route::get('/tenants/{id}/usuarios', [AdminController::class, 'usuarios'])->name('tenants.usuarios.index');
     Route::post('/convidar', [AdminInvitationController::class, 'convidar'])->name('convidar');
     Route::get('/metricas', [AdminController::class, 'metricas'])->name('metricas.index');
@@ -139,6 +150,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'role:super_
 // Webhook público — sem autenticação
 Route::post('/webhook/mercadopago', [\App\Http\Controllers\WebhookController::class, 'mercadopago']);
 Route::post('/webhook/mercadopago/subscription', [\App\Http\Controllers\WebhookController::class, 'subscription']);
+Route::get('/links/{code}', [\App\Http\Controllers\TrackedLinkController::class, 'show'])
+    ->middleware('throttle:120,1')->name('links.show');
 
 /*
 |--------------------------------------------------------------------------
@@ -146,11 +159,11 @@ Route::post('/webhook/mercadopago/subscription', [\App\Http\Controllers\WebhookC
 |--------------------------------------------------------------------------
 */
 // Autenticação do cliente final (sem auth)
-Route::prefix('{slug}/auth')->name('customer.auth.')->middleware('throttle:60,1')->group(function () {
-    Route::post('/registro', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'registro'])->name('registro');
-    Route::post('/login', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'login'])->name('login');
-    Route::post('/esqueci-senha', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'esqueciSenha'])->name('esqueci-senha');
-    Route::post('/resetar-senha', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'resetarSenha'])->name('resetar-senha');
+Route::prefix('{slug}/auth')->name('customer.auth.')->group(function () {
+    Route::post('/registro', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'registro'])->middleware('throttle:10,1')->name('registro');
+    Route::post('/login', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'login'])->middleware('throttle:auth.login')->name('login');
+    Route::post('/esqueci-senha', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'esqueciSenha'])->middleware('throttle:5,1')->name('esqueci-senha');
+    Route::post('/resetar-senha', [\App\Http\Controllers\CustomerAuth\CustomerAuthController::class, 'resetarSenha'])->middleware('throttle:5,1')->name('resetar-senha');
 });
 
 // Área autenticada do cliente final — requer Customer autenticado (não admin)
@@ -173,10 +186,11 @@ Route::prefix('{slug}')->middleware(['auth:customer', 'customer'])->group(functi
     // Reviews (criar)
     Route::post('/reviews', [\App\Http\Controllers\Publico\ReviewController::class, 'store'])->name('customer.reviews.store');
 
-    // Checkout Mercado Pago (plano Plus)
-    Route::post('/checkout/criar-preferencia', [CheckoutController::class, 'criarPreferencia'])
-        ->name('publico.checkout.criar-preferencia');
 });
+
+// Checkout Mercado Pago: visitante ou cliente autenticado (plano Plus)
+Route::post('/{slug}/checkout/criar-preferencia', [CheckoutController::class, 'criarPreferencia'])
+    ->name('publico.checkout.criar-preferencia');
 
 // Reviews públicos (listar)
 Route::get('/{slug}/reviews', [\App\Http\Controllers\Publico\ReviewController::class, 'index'])->name('publico.reviews.index');
@@ -208,3 +222,6 @@ Route::post('/{slug}/pedidos', [LojaPublicaController::class, 'registrarPedido']
 Route::post('/{slug}/eventos', [LojaPublicaController::class, 'registrarEvento'])
     ->name('publico.eventos.store');
 
+Route::post('/{slug}/funil-eventos', [FunnelEventController::class, 'store'])
+    ->middleware('throttle:120,1')
+    ->name('publico.funil-eventos.store');

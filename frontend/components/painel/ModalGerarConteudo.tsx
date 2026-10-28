@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { gerarConteudo, type GerarConteudoRequest } from '@/services/conteudo';
+import { isAxiosError } from 'axios';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -71,10 +72,10 @@ export default function ModalGerarConteudo({
     try {
       const dados = await gerarConteudo({ product_id, tipo, tom });
       setResultado(dados);
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Tratamento de erros específicos
-      if (err.response?.status === 422) {
-        const mensagem = err.response?.data?.message || '';
+      if (isAxiosError<{ message?: string }>(err) && err.response?.status === 422) {
+        const mensagem = err.response.data?.message || '';
         
         if (mensagem.includes('plano plus') || mensagem.includes('Disponível apenas')) {
           setErro('⚡ Esta funcionalidade está disponível apenas no plano Plus. Faça upgrade para gerar conteúdo com IA!');
